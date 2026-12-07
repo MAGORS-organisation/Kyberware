@@ -872,7 +872,7 @@
           "Links"
         ],
         "summary": "Answers what a given client would get, without generating a click.",
-        "description": "Runs the same routing engine the edge runs and returns the decision together with a line per rule saying why it matched or why it lost. Nothing is written: no click event, no attribution. The explanation is available in English and Slovak through Accept-Language.",
+        "description": "Runs the same routing engine the edge runs and returns the decision together with a line per rule saying why it matched or why it lost. Nothing is written: no click event, no attribution.",
         "operationId": "SimulateLink",
         "parameters": [
           {
@@ -953,13 +953,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1006,13 +999,6 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
             "schema": {
               "type": "string"
             }
@@ -3324,7 +3310,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Reads public authentication and OIDC configuration for the administration console.",
+        "summary": "Reads public authentication and OIDC configuration for sign-in clients such as the Kyberware CLI.",
         "operationId": "GetAuthConfig",
         "responses": {
           "200": {
@@ -4548,7 +4534,7 @@
             "description": "Scopes to request during interactive sign in."
           }
         },
-        "description": "Public authentication and OIDC configuration for the administration UI."
+        "description": "Public authentication and OIDC configuration for sign-in clients such as the Kyberware CLI."
       },
       "BreakdownResponse": {
         "required": [
@@ -4839,7 +4825,7 @@
               "null",
               "string"
             ],
-            "description": "Minimum application version that understands the deep link format."
+            "description": "Minimum application version that understands the deep link format. It is stored and exported\r\nfor reference only: no routing decision and no SDK answer reads it. To route by application\r\nversion, use an `app_version` condition in the link's routing rules."
           },
           "app_clip_bundle_id": {
             "type": [
@@ -4879,13 +4865,6 @@
               "string"
             ],
             "description": "Consent mode override for this domain. It may only tighten the tenant setting."
-          },
-          "default_language": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Default language for the interstitial page on this domain."
           },
           "default_og": {
             "oneOf": [
@@ -6713,7 +6692,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Platforms the rule applies to, as lowercase enum names:\r\n`\"ios\"`, `\"android\"`, `\"desktop\"`, `\"other\"`, `\"unknown\"`."
+            "description": "Platforms the rule applies to, using the canonical names in PlatformNames:\r\n`\"ios\"`, `\"android\"`, `\"desktop\"`, `\"other\"`, `\"unknown\"`."
           },
           "os_version": {
             "oneOf": [
@@ -6732,7 +6711,7 @@
                 "type": "null"
               },
               {
-                "description": "Constraint on the host application version reported by the SDK.",
+                "description": "Constraint on the host application version. Only the application knows it, so this matches\r\nonly a request the application made: a direct open the SDK resolves through\r\n`POST /v1/resolve-link`, or a request to the link whose user agent carries the version\r\nas `KyberwareSdk/3.2.0`. A click in a browser or an in-app browser has no application\r\nversion, so it never matches and falls through to the next rule.",
                 "$ref": "#/components/schemas/VersionPredicate"
               }
             ]
@@ -6755,7 +6734,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Sub-national regions the rule applies to, in the notation produced by the GeoIP provider."
+            "description": "Sub-national regions the rule applies to, in the notation produced by the GeoIP provider: the\r\nsubdivision part of an ISO 3166-2 code, for example `\"BL\"` for SK-BL."
           },
           "language": {
             "type": [
@@ -6765,7 +6744,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Languages the rule applies to, as lowercase primary subtags, for example `\"sk\"`."
+            "description": "Languages the rule applies to, as lowercase primary subtags, for example `\"sk\"`. A longer tag\r\nsuch as `\"sk-SK\"` is accepted and compared on its primary subtag."
           },
           "channel": {
             "type": [
@@ -7290,7 +7269,7 @@
               "null",
               "string"
             ],
-            "description": "Minimum application version that understands the deep link format."
+            "description": "Minimum application version that understands the deep link format. It is stored and exported\r\nfor reference only: no routing decision and no SDK answer reads it. To route by application\r\nversion, use an `app_version` condition in the link's routing rules."
           },
           "app_clip_bundle_id": {
             "type": [

@@ -182,7 +182,6 @@ public static class LinkEndpointExtensions
                     [FromQuery] string? channel,
                     [FromQuery] DateTimeOffset? at,
                     [FromQuery(Name = "click_id")] string? clickId,
-                    [FromHeader(Name = "Accept-Language")] string? acceptLanguage,
                     LinkRepository linkStore,
                     DomainRepository domainStore,
                     IRoutingEngine engine,
@@ -203,7 +202,6 @@ public static class LinkEndpointExtensions
                             At = at,
                             ClickId = clickId,
                         },
-                        acceptLanguage,
                         linkStore,
                         domainStore,
                         engine,
@@ -217,8 +215,7 @@ public static class LinkEndpointExtensions
             .WithDescription(
                 "Runs the same routing engine the edge runs and returns the decision together with a "
                 + "line per rule saying why it matched or why it lost. Nothing is written: no click "
-                + "event, no attribution. The explanation is available in English and Slovak through "
-                + "Accept-Language.")
+                + "event, no attribution.")
             .Produces<SimulateResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -228,7 +225,6 @@ public static class LinkEndpointExtensions
                 static (
                     string id,
                     SimulateRequest request,
-                    [FromHeader(Name = "Accept-Language")] string? acceptLanguage,
                     LinkRepository linkStore,
                     DomainRepository domainStore,
                     IRoutingEngine engine,
@@ -237,7 +233,6 @@ public static class LinkEndpointExtensions
                     CancellationToken cancellationToken) => SimulateLink.HandleAsync(
                         id,
                         request,
-                        acceptLanguage,
                         linkStore,
                         domainStore,
                         engine,

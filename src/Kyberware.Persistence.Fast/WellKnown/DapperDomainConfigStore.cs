@@ -59,9 +59,6 @@ public sealed class DapperDomainConfigStore : IDomainConfigStore
         ORDER BY a.bundle_id
         """;
 
-    // default_language is read out of the branding document rather than from a column of its own:
-    // The schema gives `domains` a branding jsonb and no language column, and the
-    // interstitial's default language is branding, not routing.
     private const string DomainSql = """
         SELECT d.id,
                d.tenant_id,
@@ -69,7 +66,6 @@ public sealed class DapperDomainConfigStore : IDomainConfigStore
                t.consent_mode              AS tenant_consent_mode,
                d.consent_mode_override     AS domain_consent_mode,
                d.branding::text            AS branding,
-               d.branding ->> 'default_language' AS default_language,
                d.default_og::text          AS default_og,
                d.is_active
         FROM domains d
@@ -162,10 +158,14 @@ public sealed class DapperDomainConfigStore : IDomainConfigStore
                 continue;
             }
 
+            // The same exclusions as the iOS side, as Android 15+ dynamic rules. They can only narrow
+            // what the application's manifest claims, never widen it, and Android 14 and earlier
+            // ignore them.
             apps.Add(new AndroidAppEntry
             {
                 PackageName = packageName.Trim(),
                 Sha256CertFingerprints = fingerprints,
+                DynamicComponents = WellKnownBuilder.DefaultComponents,
             });
         }
 
@@ -199,9 +199,8 @@ public sealed class DapperDomainConfigStore : IDomainConfigStore
         TenantConsentMode = PostgresValues.ParseConsentMode(PostgresValues.String(reader, 3), ConsentMode.Off),
         DomainConsentMode = ReadOptionalConsentMode(reader, 4),
         InterstitialBrandJson = PostgresValues.String(reader, 5),
-        DefaultLanguage = PostgresValues.String(reader, 6),
-        DefaultOg = ReadOgMeta(reader, 7),
-        IsActive = reader.GetBoolean(8),
+        DefaultOg = ReadOgMeta(reader, 6),
+        IsActive = reader.GetBoolean(7),
     };
 
     private static ConsentMode? ReadOptionalConsentMode(DbDataReader reader, int ordinal)

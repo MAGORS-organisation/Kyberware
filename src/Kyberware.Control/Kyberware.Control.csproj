@@ -20,6 +20,18 @@
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
 
     <!--
+      The platforms of the container image (deploy/docker/Dockerfile.control; keep them equal to
+      the platforms release.yml builds). The image restores this project in locked mode without a
+      runtime identifier. Listing both runtimes gives packages.lock.json and the restore's assets
+      file a linux-x64 and a linux-arm64 section, so the publish for either needs no second
+      restore. Only the application sets this: the referenced libraries stay RID-agnostic, so their
+      build output does not change. Every publish is framework-dependent, so the per-runtime
+      runtime packs are not downloaded; only the apphost packs are.
+    -->
+    <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
+    <EnableRuntimePackDownload>false</EnableRuntimePackDownload>
+
+    <!--
       The OpenAPI document is written to openapi/kyberware-control.json as a convenience copy for
       anyone who wants to read the surface without running the host. It is NOT what guards the
       contract: the contract tests render the document from the running application and diff it
@@ -86,30 +98,5 @@
     <InternalsVisibleTo Include="Kyberware.SecurityTests" />
   </ItemGroup>
 
-  <!--
-    The Admin SPA (src/Kyberware.Admin.Web, React + Vite) builds to its own dist/ folder and is copied
-    into wwwroot/admin/ here, where the host serves it with SPA fallback under /admin/.
-
-    The copy is conditional on the SPA having been built, so a .NET-only build — CI without Node,
-    a contributor without npm, the Docker build stage that runs before the SPA stage — still
-    succeeds cleanly (with ServeAdminSpa returning a 404 ProblemDetails explaining how to enable
-    or bundle the SPA, or setting ServeAdminSpa=false for headless API deployments). wwwroot/admin/
-    is build output and is git-ignored.
-  -->
-  <PropertyGroup>
-    <AdminSpaDist>$(MSBuildProjectDirectory)\..\Kyberware.Admin.Web\dist\</AdminSpaDist>
-    <AdminSpaTarget>$(MSBuildProjectDirectory)\wwwroot\admin\</AdminSpaTarget>
-  </PropertyGroup>
-
-  <Target Name="CopyAdminSpa" AfterTargets="Build" Condition="Exists('$(AdminSpaDist)index.html')">
-    <ItemGroup>
-      <AdminSpaFiles Include="$(AdminSpaDist)**\*" />
-    </ItemGroup>
-    <RemoveDir Directories="$(AdminSpaTarget)" />
-    <Copy SourceFiles="@(AdminSpaFiles)"
-          DestinationFiles="@(AdminSpaFiles->'$(AdminSpaTarget)%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
-    <Message Importance="high" Text="CopyAdminSpa: copied @(AdminSpaFiles->Count()) file(s) to wwwroot/admin/" />
-  </Target>
 
 </Project>

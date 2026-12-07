@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Net;
 
 using Kyberware.Domain.Clients;
 using Kyberware.Domain.Links;
@@ -38,7 +39,7 @@ public sealed class InterstitialRenderingTests
         });
 
         RenderedPage page = await RenderedPage.RenderAsync(
-            InterstitialResults.OgPreview(link, Crawler(), domain: null, canonicalUrl: "https://go.example/abc"));
+            InterstitialResults.OgPreview(link, domain: null, canonicalUrl: "https://go.example/abc"));
 
         // The preview is the one page that shows a picture from outside the deployment, and the
         // policy names where it comes from: the origin, not the path it was fetched by and not the
@@ -51,7 +52,7 @@ public sealed class InterstitialRenderingTests
     [Fact]
     public async Task AStatusPage_ReferencesNoImage_AndItsPolicySaysSo()
     {
-        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.NotFound(language: null));
+        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.NotFound());
 
         Assert.Contains("img-src 'self';", page.ContentSecurityPolicy, StringComparison.Ordinal);
     }
@@ -68,7 +69,7 @@ public sealed class InterstitialRenderingTests
         });
 
         RenderedPage page = await RenderedPage.RenderAsync(
-            InterstitialResults.OgPreview(link, Crawler(), domain: null, canonicalUrl: "https://go.example/abc"));
+            InterstitialResults.OgPreview(link, domain: null, canonicalUrl: "https://go.example/abc"));
 
         Assert.Equal(StatusCodes.Status200OK, page.Status);
 
@@ -90,7 +91,7 @@ public sealed class InterstitialRenderingTests
         LinkSnapshot link = Link(og: new OgMeta { Title = HostileTitle, Description = "Safe enough." });
 
         RenderedPage page = await RenderedPage.RenderAsync(
-            InterstitialResults.OgPreview(link, Crawler(), domain: null, canonicalUrl: "https://go.example/abc"));
+            InterstitialResults.OgPreview(link, domain: null, canonicalUrl: "https://go.example/abc"));
 
         // The answer is a real Open Graph document, not an empty page.
         Assert.Contains("<meta property=\"og:title\"", page.Html, StringComparison.Ordinal);
@@ -193,6 +194,57 @@ public sealed class InterstitialRenderingTests
     }
 
     [Fact]
+    public async Task Interstitial_ShowingAClaimCode_KeepsTheStoreAnchorButDoesNotLeaveOnItsOwn()
+    {
+        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.Page(
+            Link(),
+            WebDecision(),
+            IosBrowserClient(),
+            "https://apps.apple.com/app/id123",
+            deeplinkUrl: "myapp://shop/summer",
+            claimCode: "ACDEFG"));
+
+        // Mobile Safari would otherwise get the 1.2 second redirect, and the user would land in the App
+        // Store before reading the code the page exists to show.
+        Assert.Contains(">ACDEFG</span>", page.Html, StringComparison.Ordinal);
+        Assert.Contains("href=\"https://apps.apple.com/app/id123\"", page.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-kyberware-delay", page.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script", page.Html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Interstitial_InABrowserWithoutAClaimCode_KeepsTheTimedRedirect()
+    {
+        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.Page(
+            Link(),
+            WebDecision(),
+            IosBrowserClient(),
+            "https://apps.apple.com/app/id123",
+            deeplinkUrl: "myapp://shop/summer"));
+
+        Assert.Contains("data-kyberware-delay=\"1200\"", page.Html, StringComparison.Ordinal);
+        Assert.Contains("<script", page.Html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Interstitial_StatesTheLifetimeTheClaimCodeWasStoredWith()
+    {
+        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.Page(
+            Link(),
+            WebDecision(),
+            IosBrowserClient(),
+            "https://apps.apple.com/app/id123",
+            deeplinkUrl: null,
+            claimCode: "ACDEFG",
+            claimCodeTtlMinutes: 15));
+
+        Assert.Contains(
+            "The code is valid for 15 minutes and can be used once.",
+            WebUtility.HtmlDecode(page.Html),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Interstitial_EveryScriptElementCarriesTheNonceFromTheHeader()
     {
         RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.Page(
@@ -265,9 +317,9 @@ public sealed class InterstitialRenderingTests
     [Fact]
     public async Task NotFound_IsTheSameDocumentWhateverWasAskedFor()
     {
-        RenderedPage missing = await RenderedPage.RenderAsync(InterstitialResults.NotFound(MobileClient()));
-        RenderedPage foreign = await RenderedPage.RenderAsync(InterstitialResults.NotFound(MobileClient()));
-        RenderedPage inactive = await RenderedPage.RenderAsync(InterstitialResults.NotFound(DesktopClient()));
+        RenderedPage missing = await RenderedPage.RenderAsync(InterstitialResults.NotFound());
+        RenderedPage foreign = await RenderedPage.RenderAsync(InterstitialResults.NotFound());
+        RenderedPage inactive = await RenderedPage.RenderAsync(InterstitialResults.NotFound());
 
         Assert.Equal(StatusCodes.Status404NotFound, missing.Status);
 
@@ -283,7 +335,7 @@ public sealed class InterstitialRenderingTests
     [Fact]
     public async Task NotFound_NamesNeitherTheSlugNorTheReason()
     {
-        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.NotFound(MobileClient()));
+        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.NotFound());
 
         foreach (string leak in new[] { "quarantine", "expired", "inactive", "tenant", "abc123" })
         {
@@ -294,18 +346,53 @@ public sealed class InterstitialRenderingTests
     [Fact]
     public async Task Gone_IsAnExplainedPageRatherThanARedirect()
     {
-        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.Gone(MobileClient()));
+        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.Gone());
 
         Assert.Equal(StatusCodes.Status410Gone, page.Status);
         Assert.Empty(page.Headers.Location.ToString());
         Assert.NotEmpty(page.Body);
     }
 
+    /// <summary>
+    /// A blocking rule is a geo block, a time window or a kill switch the owner set up. Its page shares
+    /// the 410 with the quarantine page and nothing else: no abuse report, no appeal, no legal note,
+    /// and no redirect.
+    /// </summary>
+    [Fact]
+    public async Task Blocked_IsANeutralPageDistinctFromTheQuarantinePage()
+    {
+        RenderedPage blocked = await RenderedPage.RenderAsync(InterstitialResults.Blocked());
+        RenderedPage gone = await RenderedPage.RenderAsync(InterstitialResults.Gone());
+
+        Assert.Equal(StatusCodes.Status410Gone, blocked.Status);
+        Assert.Empty(blocked.Headers.Location.ToString());
+        Assert.Equal("no-store", blocked.Headers.CacheControl.ToString());
+        Assert.Contains("kyberware-page-blocked", blocked.Html, StringComparison.Ordinal);
+        Assert.Contains("noindex", blocked.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<a ", blocked.Html, StringComparison.Ordinal);
+
+        PageStrings strings = PageStrings.English;
+        string blockedText = WebUtility.HtmlDecode(blocked.Html);
+        string goneText = WebUtility.HtmlDecode(gone.Html);
+
+        Assert.Contains(strings.BlockedHeading, blockedText, StringComparison.Ordinal);
+        Assert.Contains(strings.BlockedBody, blockedText, StringComparison.Ordinal);
+
+        foreach (string quarantineCopy in new[]
+                 {
+                     strings.GoneHeading, strings.GoneBody, strings.GoneAppealHeading, strings.GoneLegalNote,
+                 })
+        {
+            Assert.Contains(quarantineCopy, goneText, StringComparison.Ordinal);
+            Assert.DoesNotContain(quarantineCopy, blockedText, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public async Task TooManyRequests_CarriesRetryAfter()
     {
         RenderedPage page = await RenderedPage.RenderAsync(
-            InterstitialResults.TooManyRequests(MobileClient(), domain: null, TimeSpan.FromMinutes(15)));
+            InterstitialResults.TooManyRequests(domain: null, TimeSpan.FromMinutes(15)));
 
         Assert.Equal(StatusCodes.Status429TooManyRequests, page.Status);
         Assert.Equal("900", page.Headers.RetryAfter.ToString());
@@ -314,7 +401,7 @@ public sealed class InterstitialRenderingTests
     [Fact]
     public async Task Pages_AreServedAsUtf8Html()
     {
-        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.NotFound(MobileClient()));
+        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.NotFound());
 
         Assert.Equal(page.Body.Length, page.Headers.ContentLength);
         Assert.Contains("text/html", page.Headers.ContentType.ToString(), StringComparison.Ordinal);
@@ -383,10 +470,10 @@ public sealed class InterstitialRenderingTests
         ReceivedAt = Now,
     };
 
-    private static ClientContext DesktopClient() => new()
+    private static ClientContext IosBrowserClient() => new()
     {
-        Platform = Platform.Desktop,
-        DeviceClass = DeviceClass.Desktop,
+        Platform = Platform.Ios,
+        DeviceClass = DeviceClass.Phone,
         Channel = ClientChannel.Browser,
         Language = "en",
         ReceivedAt = Now,
@@ -402,20 +489,10 @@ public sealed class InterstitialRenderingTests
         });
 
         RenderedPage page = await RenderedPage.RenderAsync(
-            InterstitialResults.OgPreview(link, Crawler(), domain: null, canonicalUrl: "https://go.example/abc"));
+            InterstitialResults.OgPreview(link, domain: null, canonicalUrl: "https://go.example/abc"));
 
         Assert.Contains("img-src 'self';", page.ContentSecurityPolicy, StringComparison.Ordinal);
         Assert.DoesNotContain("user:secret", page.Html, StringComparison.Ordinal);
     }
-
-    private static ClientContext Crawler() => new()
-    {
-        Platform = Platform.Other,
-        DeviceClass = DeviceClass.Bot,
-        Channel = ClientChannel.Crawler,
-        IsCrawler = true,
-        CrawlerName = "facebookexternalhit",
-        ReceivedAt = Now,
-    };
 
 }

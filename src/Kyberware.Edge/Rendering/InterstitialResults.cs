@@ -1,3 +1,5 @@
+using Kyberware.Edge.Configuration;
+
 namespace Kyberware.Edge.Rendering;
 
 /// <summary>
@@ -96,7 +98,7 @@ internal static class InterstitialResults
 
         if (fallbackUrl is null)
         {
-            return NotFound(client, domain);
+            return NotFound(domain);
         }
 
         string? customScheme = client.Platform switch
@@ -134,9 +136,10 @@ internal static class InterstitialResults
     /// <param name="client">The classified client.</param>
     /// <param name="fallbackUrl">The store or web URL, as built by <see cref="RoutingUrlBuilder"/>.</param>
     /// <param name="deeplinkUrl">The deep link URL, or <see langword="null"/> when the link has none.</param>
-    /// <param name="domain">The link domain's runtime configuration, for branding and language.</param>
+    /// <param name="domain">The link domain's runtime configuration, for branding.</param>
     /// <param name="claimCode">The one-time code issued for this click, or <see langword="null"/>.</param>
     /// <param name="consentToken">Single-use token allowing deferred attribution opt-in on <c>POST /_dl/consent</c>, or <see langword="null"/>.</param>
+    /// <param name="claimCodeTtlMinutes">How long <paramref name="claimCode"/> stays redeemable, which the page states.</param>
     /// <returns>A 200 HTML response, or the 404 page when nothing safe can be offered.</returns>
     /// <remarks>
     /// This is the overload the resolve pipeline uses. It exists so that the URLs are built exactly once,
@@ -152,7 +155,8 @@ internal static class InterstitialResults
         string? deeplinkUrl,
         DomainRuntimeConfig? domain = null,
         string? claimCode = null,
-        string? consentToken = null)
+        string? consentToken = null,
+        int claimCodeTtlMinutes = EdgeClaimCodeOptions.DefaultTtlMinutes)
     {
         ArgumentNullException.ThrowIfNull(link);
         ArgumentNullException.ThrowIfNull(decision);
@@ -162,7 +166,7 @@ internal static class InterstitialResults
 
         if (safeFallback is null)
         {
-            return NotFound(client, domain);
+            return NotFound(domain);
         }
 
         string? customScheme = client.Platform switch
@@ -186,7 +190,8 @@ internal static class InterstitialResults
             client,
             domain,
             claimCode,
-            consentToken);
+            consentToken,
+            claimCodeTtlMinutes);
     }
 
     /// <summary>
@@ -195,13 +200,12 @@ internal static class InterstitialResults
     /// <param name="link">The link being previewed.</param>
     /// <returns>A 200 HTML response.</returns>
     internal static IResult OgPreview(LinkSnapshot link) =>
-        OgPreview(link, ClientContext.Empty, domain: null, canonicalUrl: null);
+        OgPreview(link, domain: null, canonicalUrl: null);
 
     /// <summary>
     /// The crawler preview: 200 HTML with Open Graph tags and no redirect.
     /// </summary>
     /// <param name="link">The link being previewed.</param>
-    /// <param name="client">The classified client, supplying the language.</param>
     /// <param name="domain">The link domain's runtime configuration, supplying the default metadata.</param>
     /// <param name="canonicalUrl">
     /// The short URL itself, from <see cref="ShortLinkUrl.Build(string?, string?)"/>. Omitted values
@@ -213,79 +217,56 @@ internal static class InterstitialResults
     /// <returns>A 200 HTML response.</returns>
     internal static IResult OgPreview(
         LinkSnapshot link,
-        ClientContext client,
         DomainRuntimeConfig? domain = null,
         string? canonicalUrl = null,
         string? targetUrl = null) =>
-        new OgPreviewResult(link, client, domain, canonicalUrl, targetUrl);
+        new OgPreviewResult(link, domain, canonicalUrl, targetUrl);
 
     /// <summary>
     /// The 410 page for a link withdrawn by abuse handling.
     /// </summary>
-    /// <param name="client">The classified client, supplying the language. May be <see langword="null"/>.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
     /// <returns>A 410 HTML response that redirects nowhere.</returns>
-    internal static IResult Gone(ClientContext? client, DomainRuntimeConfig? domain = null) =>
-        Gone(client?.Language, domain);
+    internal static IResult Gone(DomainRuntimeConfig? domain = null) =>
+        new GonePageResult(domain);
 
     /// <summary>
-    /// The 410 page for a link withdrawn by abuse handling.
+    /// The 410 page for a request one of the link's own routing rules refuses: a geo block, a time
+    /// window or a kill switch.
     /// </summary>
-    /// <param name="language">Primary language subtag from the request, or <see langword="null"/>.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    /// <returns>A 410 HTML response that redirects nowhere.</returns>
-    internal static IResult Gone(string? language, DomainRuntimeConfig? domain = null) =>
-        new GonePageResult(language, domain);
+    /// <returns>A 410 HTML response with neutral copy that redirects nowhere.</returns>
+    /// <remarks>
+    /// It takes no link and no decision, so it cannot name the destination the rule withholds, and it
+    /// is not the quarantine page: a blocking rule is the owner's choice, not an abuse finding.
+    /// </remarks>
+    internal static IResult Blocked(DomainRuntimeConfig? domain = null) =>
+        new BlockedPageResult(domain);
 
     /// <summary>
     /// The 404 page. The same page, byte for byte, for every reason a slug does not resolve.
     /// </summary>
-    /// <param name="client">The classified client, supplying the language. May be <see langword="null"/>.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
     /// <returns>A 404 HTML response.</returns>
     /// <remarks>
-    /// Neither overload accepts a link, a slug or a tenant, and neither ever will. A missing slug, a
-    /// deactivated link and a link owned by another tenant reach this method with identical arguments,
-    /// which is what makes the responses identical — including <c>Content-Length</c>, since the only
+    /// It never accepts a link, a slug or a tenant, and it never will. A missing slug, a deactivated
+    /// link and a link owned by another tenant reach this method with identical arguments, which is
+    /// what makes the responses identical — including <c>Content-Length</c>, since the only
     /// per-response difference is the fixed-width nonce. A <c>403</c> is never an option.
     /// </remarks>
-    internal static IResult NotFound(ClientContext? client, DomainRuntimeConfig? domain = null) =>
-        NotFound(client?.Language, domain);
-
-    /// <summary>
-    /// The 404 page. The same page, byte for byte, for every reason a slug does not resolve.
-    /// </summary>
-    /// <param name="language">Primary language subtag from the request, or <see langword="null"/>.</param>
-    /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    /// <returns>A 404 HTML response.</returns>
-    internal static IResult NotFound(string? language, DomainRuntimeConfig? domain = null) =>
-        new NotFoundPageResult(language, domain);
+    internal static IResult NotFound(DomainRuntimeConfig? domain = null) =>
+        new NotFoundPageResult(domain);
 
     /// <summary>
     /// The 429 page, carrying <c>Retry-After</c> when the limiter reported a wait.
     /// </summary>
-    /// <param name="client">The classified client, supplying the language. May be <see langword="null"/>.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
     /// <param name="retryAfter">How long the client should wait.</param>
     /// <returns>A 429 HTML response.</returns>
     internal static IResult TooManyRequests(
-        ClientContext? client,
         DomainRuntimeConfig? domain = null,
         TimeSpan? retryAfter = null) =>
-        TooManyRequests(client?.Language, domain, retryAfter);
-
-    /// <summary>
-    /// The 429 page, carrying <c>Retry-After</c> when the limiter reported a wait.
-    /// </summary>
-    /// <param name="language">Primary language subtag from the request, or <see langword="null"/>.</param>
-    /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    /// <param name="retryAfter">How long the client should wait.</param>
-    /// <returns>A 429 HTML response.</returns>
-    internal static IResult TooManyRequests(
-        string? language,
-        DomainRuntimeConfig? domain = null,
-        TimeSpan? retryAfter = null) =>
-        new TooManyRequestsPageResult(language, domain, retryAfter);
+        new TooManyRequestsPageResult(domain, retryAfter);
 
     /// <summary>
     /// Works out what the fallback anchor leads to, so that its label can say so.

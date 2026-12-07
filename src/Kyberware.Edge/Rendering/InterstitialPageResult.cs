@@ -1,6 +1,7 @@
 using System.Text;
 
 using Kyberware.Domain.Attribution;
+using Kyberware.Edge.Configuration;
 using Kyberware.Edge.Resolution;
 
 namespace Kyberware.Edge.Rendering;
@@ -42,9 +43,9 @@ internal sealed class InterstitialPageResult : HtmlPageResult
     private readonly string _fallbackUrl;
     private readonly FallbackTarget _fallbackTarget;
     private readonly string _displayTarget;
-    private readonly ClientContext _client;
     private readonly DomainRuntimeConfig? _domain;
     private readonly string? _claimCode;
+    private readonly int _claimCodeTtlMinutes;
     private readonly string? _consentToken;
     private readonly bool _isInAppWebView;
 
@@ -56,10 +57,11 @@ internal sealed class InterstitialPageResult : HtmlPageResult
     /// </param>
     /// <param name="fallbackUrl">The store or web URL, already filtered by <see cref="SafeUrl.Web(string?)"/>.</param>
     /// <param name="fallbackTarget">What the fallback leads to; selects the anchor's label.</param>
-    /// <param name="client">The classified client, supplying the language and the channel.</param>
+    /// <param name="client">The classified client, supplying the channel.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
     /// <param name="claimCode">The one-time code issued for this click, or <see langword="null"/>.</param>
     /// <param name="consentToken">Single-use signed form token for deferred attribution opt-in, or <see langword="null"/>.</param>
+    /// <param name="claimCodeTtlMinutes">How long <paramref name="claimCode"/> stays redeemable, which the page states.</param>
     internal InterstitialPageResult(
         string? deeplinkUrl,
         string fallbackUrl,
@@ -67,7 +69,8 @@ internal sealed class InterstitialPageResult : HtmlPageResult
         ClientContext client,
         DomainRuntimeConfig? domain,
         string? claimCode,
-        string? consentToken = null)
+        string? consentToken = null,
+        int claimCodeTtlMinutes = EdgeClaimCodeOptions.DefaultTtlMinutes)
     {
         ArgumentException.ThrowIfNullOrEmpty(fallbackUrl);
         ArgumentNullException.ThrowIfNull(client);
@@ -76,9 +79,9 @@ internal sealed class InterstitialPageResult : HtmlPageResult
         _fallbackUrl = fallbackUrl;
         _fallbackTarget = fallbackTarget;
         _displayTarget = Shorten(fallbackUrl);
-        _client = client;
         _domain = domain;
         _claimCode = ClaimCode.IsWellFormed(claimCode) ? claimCode : null;
+        _claimCodeTtlMinutes = claimCodeTtlMinutes;
         _consentToken = string.IsNullOrWhiteSpace(consentToken) ? null : consentToken;
 
         // ClientChannel numbers in-app browsers 10..19 and documents that grouping as stable. It is
@@ -114,15 +117,18 @@ internal sealed class InterstitialPageResult : HtmlPageResult
     /// <inheritdoc />
     protected override string Render(string nonce, InterstitialOptions options)
     {
-        PageStrings strings = PageStrings.For(_client, _domain, options);
+        PageStrings strings = PageStrings.English;
         PageBranding branding = ResolveBranding(options, _domain);
 
         // The automatic redirect is suppressed inside an in-app webview on purpose. There the whole
         // point of the page is the tap on the deep link anchor, and navigating away from under the user
         // after 1.2 seconds would remove the only interaction that can open the application.
         // It is also suppressed when a deferred-consent opt-in form is shown so the visitor has time
-        // to grant attribution before leaving the interstitial.
-        int delayMs = _isInAppWebView || _consentToken is not null ? 0 : options.AutoRedirectMs;
+        // to grant attribution before leaving the interstitial, and when a claim code is shown: the code
+        // is only worth anything if the user has read it before the store opens, and a page that leaves
+        // after 1.2 seconds takes the code with it. The store anchor stays either way.
+        string? claimCode = options.ShowClaimCode ? _claimCode : null;
+        int delayMs = _isInAppWebView || _consentToken is not null || claimCode is not null ? 0 : options.AutoRedirectMs;
         bool autoRedirect = delayMs > 0;
 
         HtmlBuilder html = new();
@@ -147,9 +153,9 @@ internal sealed class InterstitialPageResult : HtmlPageResult
             WriteAutoRedirectControls(html, strings);
         }
 
-        if (options.ShowClaimCode && _claimCode is not null)
+        if (claimCode is not null)
         {
-            WriteClaimCode(html, strings, _claimCode);
+            WriteClaimCode(html, strings, claimCode, _claimCodeTtlMinutes);
         }
 
         if (_consentToken is not null)
@@ -236,9 +242,10 @@ internal sealed class InterstitialPageResult : HtmlPageResult
     /// <remarks>
     /// The code is repeated in an <c>aria-label</c> with the characters separated by spaces, because a
     /// screen reader reading <c>AC4KMP</c> as a word is a code the user cannot transcribe. The visible
-    /// text stays unspaced so it can be copied.
+    /// text stays unspaced so it can be copied. The lifetime stated under it is the one the code was
+    /// stored with, so the page cannot promise more time than the app will honour.
     /// </remarks>
-    private static void WriteClaimCode(HtmlBuilder html, PageStrings strings, string code)
+    private static void WriteClaimCode(HtmlBuilder html, PageStrings strings, string code, int ttlMinutes)
     {
         html.Raw("<section class=\"kyberware-claim\" aria-labelledby=\"kyberware-claim-title\">\n")
             .Raw("<h2 class=\"kyberware-claim-title\" id=\"kyberware-claim-title\">")
@@ -253,7 +260,10 @@ internal sealed class InterstitialPageResult : HtmlPageResult
             .Text(code)
             .Raw("</span></p>\n")
             .Raw("<p class=\"kyberware-claim-note\">")
-            .Text(strings.ClaimCodeNote)
+            .Text(string.Format(
+                CultureInfo.InvariantCulture,
+                strings.ClaimCodeNoteFormat,
+                ttlMinutes.ToString(CultureInfo.InvariantCulture)))
             .Raw("</p>\n")
             .Raw("</section>\n");
     }

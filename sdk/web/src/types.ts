@@ -48,14 +48,8 @@ export type Channel =
 /** Event kinds accepted by `POST /v1/events` (`SdkEventNames`). */
 export type KyberwareEventType = 'link_open' | 'first_open' | 'session' | 'conversion' | 'custom';
 
-/** Supported UI languages. `auto` derives from `navigator.language` (EN + SK). */
-export type Language = 'en' | 'sk' | 'auto';
-
 /** Console verbosity. `silent` disables all SDK output. */
 export type LogLevel = 'silent' | 'error' | 'warn' | 'info' | 'debug';
-
-/** A string that is either language-neutral or explicitly localised to EN and SK. */
-export type LocalizedText = string | { readonly en: string; readonly sk: string };
 
 /**
  * Consent signal handed to the engine. Both flags default to `false` — the SDK is
@@ -165,16 +159,14 @@ export interface SmartBannerOptions {
   readonly allowInsecureHttp?: boolean;
   /** Optional app icon. Only `https:` and `data:image/*` sources are accepted. */
   readonly iconUrl?: string;
-  /** Secondary line. Provide `{ en, sk }` to localise. */
-  readonly tagline?: LocalizedText;
+  /** Secondary line under the app name. Default: the built-in English tagline. */
+  readonly tagline?: string;
   /** Where the banner sticks. Default `top`. */
   readonly position?: 'top' | 'bottom';
   /** Platforms the banner is shown on. Default `['ios', 'android']`. */
   readonly showOn?: readonly DevicePlatform[];
   /** How long a dismissal is remembered, in days. Default 7. */
   readonly dismissForDays?: number;
-  /** Force a language. Default: inherit from {@link KyberwareConfig.language}. */
-  readonly language?: Language;
   /** Force a colour scheme. Default `auto` (follows `prefers-color-scheme`). */
   readonly theme?: 'auto' | 'light' | 'dark';
   /** Stacking context. Default 2147483000 (below the browser UI, above typical page chrome). */
@@ -240,8 +232,6 @@ export interface KyberwareConfig {
   readonly platform?: DevicePlatform;
   /** Per-request timeout in milliseconds. Default 4000. */
   readonly timeoutMs?: number;
-  /** UI language. Default `auto`. */
-  readonly language?: Language;
   /** Console log level. Default `warn`. */
   readonly logLevel?: LogLevel;
   /** Maximum number of buffered events before the oldest are dropped. Default 200. */

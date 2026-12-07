@@ -61,7 +61,7 @@ public sealed class RoutingEngine : IRoutingEngine
             string? variant = null;
 
             // A rule without a condition is the default rule: it matches everything.
-            if (rule.When is not null && !Matches(rule.When, client, now, bucket, out variant))
+            if (rule.When is not null && FailingField(rule.When, client, now, bucket, out variant) != RuleConditionField.None)
             {
                 continue;
             }
@@ -153,7 +153,52 @@ public sealed class RoutingEngine : IRoutingEngine
             : DecisionKind.Web;
     }
 
-    private static bool Matches(
+    /// <summary>
+    /// Checks one rule condition exactly as <see cref="Evaluate"/> does and names the first field that
+    /// does not hold.
+    /// </summary>
+    /// <param name="when">The condition of one rule.</param>
+    /// <param name="client">The classified client.</param>
+    /// <param name="now">
+    /// The instant time windows are evaluated against. <see cref="Evaluate"/> uses
+    /// <see cref="ClientContext.ReceivedAt"/>, or the engine's clock when that is unset.
+    /// </param>
+    /// <param name="bucket">The A/B bucket, <see cref="ConsistentBucket.Of(string)"/> of the click identifier.</param>
+    /// <param name="variant">
+    /// The A/B variant the bucket selected when the condition declares a split and every field held;
+    /// otherwise <see langword="null"/>.
+    /// </param>
+    /// <returns>
+    /// The first field, in evaluation order, whose check failed, or <see cref="RuleConditionField.None"/>
+    /// when the condition holds.
+    /// </returns>
+    /// <remarks>
+    /// This is the engine's own check, not a copy of it: the rule simulator explains a decision with it,
+    /// so the explanation compares values exactly as the edge does (trimmed candidates, blank candidates
+    /// skipped, languages compared by primary subtag cut at <c>-</c> or <c>_</c> on both sides) and stops
+    /// on the same field.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="when"/> or <paramref name="client"/> is <see langword="null"/>.
+    /// </exception>
+    public static RuleConditionField FirstFailingField(
+        RuleCondition when,
+        ClientContext client,
+        DateTimeOffset now,
+        short bucket,
+        out string? variant)
+    {
+        ArgumentNullException.ThrowIfNull(when);
+        ArgumentNullException.ThrowIfNull(client);
+
+        return FailingField(when, client, now, bucket, out variant);
+    }
+
+    /// <summary>
+    /// The condition check behind <see cref="Evaluate"/> and <see cref="FirstFailingField"/>, without the
+    /// argument checks the hot path does not need.
+    /// </summary>
+    private static RuleConditionField FailingField(
         RuleCondition when,
         ClientContext client,
         DateTimeOffset now,
@@ -162,52 +207,52 @@ public sealed class RoutingEngine : IRoutingEngine
     {
         variant = null;
 
-        if (when.Platform is { Length: > 0 } platforms && !ContainsValue(platforms, PlatformName(client.Platform)))
+        if (when.Platform is { Length: > 0 } platforms && !ContainsValue(platforms, PlatformNames.From(client.Platform)))
         {
-            return false;
+            return RuleConditionField.Platform;
         }
 
         if (when.Country is { Length: > 0 } countries && !ContainsValue(countries, client.Country))
         {
-            return false;
+            return RuleConditionField.Country;
         }
 
         if (when.Region is { Length: > 0 } regions && !ContainsValue(regions, client.Region))
         {
-            return false;
+            return RuleConditionField.Region;
         }
 
         if (when.Language is { Length: > 0 } languages && !ContainsLanguage(languages, client.Language))
         {
-            return false;
+            return RuleConditionField.Language;
         }
 
         if (when.Channel is { Length: > 0 } channels && !ContainsValue(channels, ChannelNames.From(client.Channel)))
         {
-            return false;
+            return RuleConditionField.Channel;
         }
 
         if (when.OsVersion is { } osVersion && !osVersion.Matches(client.OsVersion))
         {
-            return false;
+            return RuleConditionField.OsVersion;
         }
 
         if (when.AppVersion is { } appVersion && !appVersion.Matches(client.AppVersion))
         {
-            return false;
+            return RuleConditionField.AppVersion;
         }
 
         if (when.TimeWindow is { } window && !window.Matches(now))
         {
-            return false;
+            return RuleConditionField.TimeWindow;
         }
 
         if (when.Ab is { Length: > 0 } ab && !TryPickVariant(ab, bucket, out variant))
         {
-            return false;
+            return RuleConditionField.Ab;
         }
 
-        return true;
+        return RuleConditionField.None;
     }
 
     /// <summary>
@@ -238,16 +283,6 @@ public sealed class RoutingEngine : IRoutingEngine
         variant = null;
         return false;
     }
-
-    /// <summary>Canonical lowercase name of a platform, as written in the JSON rule format.</summary>
-    private static string PlatformName(Platform platform) => platform switch
-    {
-        Platform.Ios => "ios",
-        Platform.Android => "android",
-        Platform.Desktop => "desktop",
-        Platform.Other => "other",
-        _ => "unknown",
-    };
 
     /// <summary>
     /// OR-semantics membership test. A condition field that is set but whose client-side counterpart is

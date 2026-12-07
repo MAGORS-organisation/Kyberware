@@ -29,7 +29,6 @@
 **/dist
 **/.vite
 **/*.tsbuildinfo
-src/Kyberware.Control/wwwroot/admin
 
 # Not needed for either image. LICENSE and NOTICE stay in the context: both runtime stages of
 # each image copy them to /app/licenses/.

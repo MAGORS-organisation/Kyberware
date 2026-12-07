@@ -1,14 +1,14 @@
 namespace Kyberware.Edge.Rendering;
 
 /// <summary>
-/// Shared rendering for the three pages that answer a request the edge will not resolve: 404, 410 and
-/// 429.
+/// Shared rendering for the pages that answer a request the edge will not resolve: 404, the two 410s
+/// (a quarantined link and a blocking rule) and 429.
 /// </summary>
 /// <remarks>
 /// <para>
 /// They share a base class rather than a helper method because what matters about them is what they
 /// have in common. Each is built from the same chrome, the same branding and the same copy, and each is
-/// constructed from the link domain and the client's language and from nothing else. A status page that
+/// constructed from the link domain and from nothing else. A status page that
 /// could see the link would be a page that could leak whether the link exists.
 /// </para>
 /// <para>
@@ -18,17 +18,11 @@ namespace Kyberware.Edge.Rendering;
 /// </remarks>
 internal abstract class StatusPageResult : HtmlPageResult
 {
-    private readonly string? _language;
     private readonly DomainRuntimeConfig? _domain;
 
     /// <summary>Creates the result.</summary>
-    /// <param name="language">Primary language subtag from the request, or <see langword="null"/>.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    private protected StatusPageResult(string? language, DomainRuntimeConfig? domain)
-    {
-        _language = language;
-        _domain = domain;
-    }
+    private protected StatusPageResult(DomainRuntimeConfig? domain) => _domain = domain;
 
     /// <summary>Class placed on the <c>body</c> element, so the page can be styled and identified.</summary>
     protected abstract string BodyClass { get; }
@@ -52,7 +46,7 @@ internal abstract class StatusPageResult : HtmlPageResult
     /// <inheritdoc />
     protected sealed override string Render(string nonce, InterstitialOptions options)
     {
-        PageStrings strings = PageStrings.For(_language, _domain, options);
+        PageStrings strings = PageStrings.English;
         PageBranding branding = ResolveBranding(options, _domain);
 
         HtmlBuilder html = new(4 * 1024);
@@ -91,7 +85,7 @@ internal abstract class StatusPageResult : HtmlPageResult
 /// <remarks>
 /// <para>
 /// This is the anti-enumeration surface, and the way it is built is the guarantee. The constructor
-/// takes the client's language and the link domain, and there is deliberately no overload that takes a
+/// takes the link domain alone, and there is deliberately no overload that takes a
 /// link, a slug or a tenant: a missing slug, a deactivated link, an expired link with no expiry URL and
 /// a link belonging to a different tenant all reach this type with byte-identical arguments, so they
 /// produce byte-identical markup.
@@ -105,10 +99,9 @@ internal abstract class StatusPageResult : HtmlPageResult
 internal sealed class NotFoundPageResult : StatusPageResult
 {
     /// <summary>Creates the result.</summary>
-    /// <param name="language">Primary language subtag from the request, or <see langword="null"/>.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    internal NotFoundPageResult(string? language, DomainRuntimeConfig? domain)
-        : base(language, domain)
+    internal NotFoundPageResult(DomainRuntimeConfig? domain)
+        : base(domain)
     {
     }
 
@@ -147,10 +140,9 @@ internal sealed class NotFoundPageResult : StatusPageResult
 internal sealed class GonePageResult : StatusPageResult
 {
     /// <summary>Creates the result.</summary>
-    /// <param name="language">Primary language subtag from the request, or <see langword="null"/>.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    internal GonePageResult(string? language, DomainRuntimeConfig? domain)
-        : base(language, domain)
+    internal GonePageResult(DomainRuntimeConfig? domain)
+        : base(domain)
     {
     }
 
@@ -209,6 +201,55 @@ internal sealed class GonePageResult : StatusPageResult
 }
 
 /// <summary>
+/// The 410 page served when one of the link's own routing rules refuses the request.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A rule with the <c>block</c> action is how an owner geo-blocks a link, limits it to a time window or
+/// switches it off. None of that is an abuse finding, so this page says nothing about reports, retention
+/// or appeals: the quarantine page's copy would tell a visitor in a blocked region that the link was
+/// taken down for abuse, which is untrue and damages the owner. It names neither the rule nor the
+/// condition that matched, and like every status page it is built from the link domain alone, so it
+/// cannot hand out the destination the rule withholds.
+/// </para>
+/// <para>
+/// The status stays 410, the code the resolve endpoint has always answered a block with and the only
+/// one it documents for a link that exists and is not served. The click stream and the metrics tell a
+/// block from a quarantine by the decision, <c>blocked</c> against <c>gone</c>, not by the status.
+/// </para>
+/// </remarks>
+internal sealed class BlockedPageResult : StatusPageResult
+{
+    /// <summary>Creates the result.</summary>
+    /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
+    internal BlockedPageResult(DomainRuntimeConfig? domain)
+        : base(domain)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override int StatusCode => StatusCodes.Status410Gone;
+
+    /// <inheritdoc />
+    protected override string BodyClass => "kyberware-page-blocked";
+
+    /// <inheritdoc />
+    protected override string DocumentTitle(PageStrings strings) => strings.BlockedDocumentTitle;
+
+    /// <inheritdoc />
+    protected override string Heading(PageStrings strings) => strings.BlockedHeading;
+
+    /// <inheritdoc />
+    protected override void WriteBody(HtmlBuilder html, PageStrings strings, InterstitialOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+
+        Paragraph(html, strings.BlockedBody);
+        Paragraph(html, strings.BlockedHint);
+    }
+}
+
+/// <summary>
 /// The 429 page served when a limiter refused the request.
 /// </summary>
 /// <remarks>
@@ -222,11 +263,10 @@ internal sealed class TooManyRequestsPageResult : StatusPageResult
     private readonly TimeSpan? _retryAfter;
 
     /// <summary>Creates the result.</summary>
-    /// <param name="language">Primary language subtag from the request, or <see langword="null"/>.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
     /// <param name="retryAfter">How long the client should wait, when the limiter reports it.</param>
-    internal TooManyRequestsPageResult(string? language, DomainRuntimeConfig? domain, TimeSpan? retryAfter)
-        : base(language, domain) =>
+    internal TooManyRequestsPageResult(DomainRuntimeConfig? domain, TimeSpan? retryAfter)
+        : base(domain) =>
         _retryAfter = retryAfter is { } value && value > TimeSpan.Zero ? value : null;
 
     /// <inheritdoc />

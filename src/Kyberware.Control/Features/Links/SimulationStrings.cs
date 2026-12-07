@@ -1,14 +1,14 @@
 namespace Kyberware.Control.Features.Links;
 
 /// <summary>
-/// The sentences the rule simulator explains itself with, in English and Slovak.
+/// The sentences the rule simulator explains itself with. English is the only language the product
+/// ships.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The simulator answers a human question — "why did rule 2 lose?" — so its output is prose and
-/// therefore user-facing text, which has to exist in both languages (EN and SK). The alternative, a machine
-/// readable diff the UI would have to render into sentences, moves the same translation problem
-/// into the front end and duplicates it per client.
+/// therefore user-facing text. The alternative, a machine readable diff every client would have to
+/// render into sentences, moves the wording into each client and lets them drift apart.
 /// </para>
 /// <para>
 /// The templates are positional rather than named, and are formatted with
@@ -19,10 +19,9 @@ namespace Kyberware.Control.Features.Links;
 /// </remarks>
 internal sealed class SimulationVocabulary
 {
-    /// <summary>English, the fallback for every language the engine does not ship.</summary>
+    /// <summary>The vocabulary every simulation uses.</summary>
     internal static SimulationVocabulary English { get; } = new()
     {
-        Language = "en",
         Matched = "Rule {0} \"{1}\" matched: every condition held.",
         DefaultMatched = "Rule {0} \"{1}\" is the default rule, so it matches every client.",
         NotEvaluated = "Rule {0} \"{1}\" was not evaluated because rule {2} had already matched.",
@@ -42,33 +41,6 @@ internal sealed class SimulationVocabulary
         Unknown = "unknown",
         AbSelected = "A/B variant \"{0}\" was selected for bucket {1}.",
     };
-
-    /// <summary>Slovak, the deployment language of the first customers.</summary>
-    internal static SimulationVocabulary Slovak { get; } = new()
-    {
-        Language = "sk",
-        Matched = "Pravidlo {0} „{1}“ sa zhodovalo: všetky podmienky platia.",
-        DefaultMatched = "Pravidlo {0} „{1}“ je predvolené, preto sa zhoduje s každým klientom.",
-        NotEvaluated = "Pravidlo {0} „{1}“ sa nevyhodnocovalo, pretože už sa zhodovalo pravidlo {2}.",
-        NotMatched = "Pravidlo {0} „{1}“ sa nezhodovalo: {2}.",
-        NoRules = "Tento link nemá žiadne pravidlá, takže sa nič nemôže zhodovať a link odpovie 404.",
-        NoMatch = "Nezhodovalo sa žiadne pravidlo. Sada bez predvoleného pravidla cez toto API "
-            + "neprejde, takže bola zapísaná priamo do databázy.",
-        ReasonPlatform = "klient je {0} a pravidlo vyžaduje {1}",
-        ReasonCountry = "klient je v {0} a pravidlo vyžaduje {1}",
-        ReasonRegion = "región klienta je {0} a pravidlo vyžaduje {1}",
-        ReasonLanguage = "jazyk klienta je {0} a pravidlo vyžaduje {1}",
-        ReasonChannel = "klient prišiel cez {0} a pravidlo vyžaduje {1}",
-        ReasonOsVersion = "verzia operačného systému {0} je mimo rozsahu, ktorý pravidlo vyžaduje",
-        ReasonAppVersion = "verzia aplikácie {0} je mimo rozsahu, ktorý pravidlo vyžaduje",
-        ReasonTimeWindow = "{0} je mimo časového okna pravidla",
-        ReasonAbBucket = "A/B bucket {0} je mimo podielu, ktorý si pravidlo berie",
-        Unknown = "neznáme",
-        AbSelected = "Pre bucket {1} bol vybraný A/B variant „{0}“.",
-    };
-
-    /// <summary>The language tag this vocabulary is written in.</summary>
-    public required string Language { get; init; }
 
     /// <summary>Template for a rule whose conditions all held.</summary>
     public required string Matched { get; init; }
@@ -120,37 +92,6 @@ internal sealed class SimulationVocabulary
 
     /// <summary>Template announcing which A/B variant the bucket selected.</summary>
     public required string AbSelected { get; init; }
-
-    /// <summary>
-    /// Picks the vocabulary for a request, from the <c>Accept-Language</c> header.
-    /// </summary>
-    /// <param name="acceptLanguage">The header value, or <see langword="null"/>.</param>
-    /// <returns>The Slovak vocabulary when Slovak is preferred, otherwise the English one.</returns>
-    /// <remarks>
-    /// Deliberately crude: the header is scanned for a Slovak subtag and anything else falls back to
-    /// English. Full quality-value negotiation would be the right answer for a page served to the
-    /// public; this is an operator tool with two languages, and the header is a hint rather than a
-    /// contract.
-    /// </remarks>
-    internal static SimulationVocabulary ForRequest(string? acceptLanguage)
-    {
-        if (string.IsNullOrWhiteSpace(acceptLanguage))
-        {
-            return English;
-        }
-
-        foreach (string part in acceptLanguage.Split(','))
-        {
-            string tag = part.Split(';')[0].Trim();
-
-            if (tag.StartsWith("sk", StringComparison.OrdinalIgnoreCase))
-            {
-                return Slovak;
-            }
-        }
-
-        return English;
-    }
 
     /// <summary>Formats a template with invariant culture.</summary>
     /// <param name="template">One of the templates on this vocabulary.</param>

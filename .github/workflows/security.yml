@@ -2,7 +2,7 @@
 # Security — SCA, licence policy, image and filesystem scanning, ZAP baseline.
 #
 #   nuget-vulnerabilities  `dotnet list package --vulnerable` via .github/scripts — HARD gate (>= High)
-#   npm-audit              sdk/web and src/Kyberware.Admin.Web — HARD gate (>= high)
+#   npm-audit              sdk/web — HARD gate (>= high)
 #   licences               nuget-license (NuGet) + license-checker (npm) against an allow-list — HARD
 #   trivy-fs               lock files + secrets (HARD, CRITICAL/HIGH, fixed only) + misconfig (report)
 #   trivy-image            both Dockerfiles built (load: true) and scanned — HARD, CRITICAL/HIGH, fixed only
@@ -73,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [sdk/web, src/Kyberware.Admin.Web]
+        package: [sdk/web]
     defaults:
       run:
         working-directory: ${{ matrix.package }}
@@ -147,7 +147,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: npm licences (sdk/web, src/Kyberware.Admin.Web)
+      - name: npm licences (sdk/web)
         # license-checker-rseidelsohn is the maintained fork of davglass/license-checker with the
         # same CLI (--onlyAllow / --failOn take a semicolon-separated list).
         #   production tree  → must be IN the allow-list (these bytes ship to customers / operators)
@@ -156,7 +156,7 @@ jobs:
           NPM_CONFIG_IGNORE_SCRIPTS: "true"
         run: |
           set -euo pipefail
-          for dir in sdk/web src/Kyberware.Admin.Web; do
+          for dir in sdk/web; do
             echo "::group::$dir"
             ( cd "$dir"
               npm ci --ignore-scripts
@@ -211,7 +211,7 @@ jobs:
 
       - name: Upload SARIF
         if: ${{ always() }}
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
@@ -294,7 +294,7 @@ jobs:
 
       - name: Upload SARIF
         if: ${{ always() }}
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy-image-${{ matrix.image }}.sarif
           category: trivy-image-${{ matrix.image }}

@@ -57,11 +57,6 @@ export function setUserAgent(userAgent: string): void {
   Object.defineProperty(navigator, 'userAgent', { value: userAgent, configurable: true });
 }
 
-/** Override `navigator.language` for the current test. */
-export function setNavigatorLanguage(language: string): void {
-  Object.defineProperty(navigator, 'language', { value: language, configurable: true });
-}
-
 /** Minimal event target for injecting `window` / `document` into the queue. */
 export function createFakeTarget(): {
   addEventListener(type: string, listener: () => void): void;

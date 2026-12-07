@@ -1,8 +1,8 @@
-using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Security.Claims;
 
 using Kyberware.Control.Features.Shared;
+using Kyberware.Domain.Contracts;
 
 using Microsoft.AspNetCore.Http;
 
@@ -158,16 +158,4 @@ public static class QuarantineLink
     /// <returns><see langword="true"/> when the value is a link identifier.</returns>
     private static bool TryParseLinkId(string? linkId, out long id) =>
         long.TryParse(linkId, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id > 0;
-}
-
-/// <summary>Body of a quarantine or release decision.</summary>
-public sealed record QuarantineDecisionRequest
-{
-    /// <summary>
-    /// Why the link is being withdrawn, or why the withdrawal is being lifted. Recorded in the
-    /// audit trail and sent to the owning tenant.
-    /// </summary>
-    [Required(AllowEmptyStrings = false)]
-    [StringLength(1000, MinimumLength = 1)]
-    public required string Reason { get; init; }
 }

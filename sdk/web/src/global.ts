@@ -1,18 +1,16 @@
 import { KyberwareError, PROBLEM_CODES, isDeterministic } from './api.js';
 import { VERSION, createKyberware } from './index.js';
 import { CHANNELS, detect } from './platform.js';
-import { resolveLanguage } from './smart-banner.js';
-import type { KyberwareClient, Language, SmartBannerOptions } from './types.js';
+import type { KyberwareClient, SmartBannerOptions } from './types.js';
 
 /**
  * Entry point of `dist/kyberware.global.js`, the build for sites without a bundler:
  *
  * ```html
  * <script src="/vendor/kyberware.global.js"
- *         data-endpoint="https://links.example.sk"
+ *         data-endpoint="https://links.example.com"
  *         data-sdk-key="kwsdk_…"
- *         data-banner='{"appName":"Example","openUrl":"https://links.example.sk/aB3xK9pQ"}'
- *         data-language="auto"></script>
+ *         data-banner='{"appName":"Example","openUrl":"https://links.example.com/aB3xK9pQ"}'></script>
  * ```
  *
  * The script reads its configuration from its own `<script>` tag and exposes the API as
@@ -24,7 +22,7 @@ import type { KyberwareClient, Language, SmartBannerOptions } from './types.js';
  * The global surface is deliberately smaller than the ESM one (size budget): bundler users
  * import the full module.
  */
-export { CHANNELS, KyberwareError, PROBLEM_CODES, VERSION, createKyberware, detect, isDeterministic, resolveLanguage };
+export { CHANNELS, KyberwareError, PROBLEM_CODES, VERSION, createKyberware, detect, isDeterministic };
 export type * from './types.js';
 
 let instance: KyberwareClient | null = null;
@@ -68,14 +66,12 @@ export function boot(doc: Document | undefined = (globalThis as { document?: Doc
   const endpoint = script.getAttribute('data-endpoint');
   const sdkKey = script.getAttribute('data-sdk-key');
   if (endpoint === null || sdkKey === null) return null;
-  const language = script.getAttribute('data-language');
   const smartBanner = parseBanner(script.getAttribute('data-banner'), doc);
   try {
     instance = createKyberware({
       endpoint,
       sdkKey,
       ...(smartBanner === undefined ? {} : { smartBanner }),
-      language: language === 'en' || language === 'sk' ? language : ('auto' satisfies Language),
     });
   } catch (error) {
     warn('initialisation failed', error instanceof Error ? error.message : error);

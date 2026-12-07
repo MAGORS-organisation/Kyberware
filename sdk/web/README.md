@@ -8,18 +8,19 @@ It runs in the browser and does five things:
 - keeps the visitor's consent decision;
 - optionally shows a smart banner that opens or installs your app.
 
-MIT-licensed. Version `1.0.0-a1`, an alpha.
+MIT-licensed. Version `1.0.0-a2-1`, an alpha.
 
 ## Install
 
-The package is not on npm yet. Build it from this repository and install the tarball:
+The package is not on npm yet. Build it from this repository and install the tarball; `npm pack`
+builds it and writes `kyberware-web-1.0.0-a2-1.tgz`:
 
 ```sh
 cd sdk/web
 npm ci
-npm pack                                  # builds and writes kyberware-web-1.0.0-a1.tgz
+npm pack
 cd /path/to/your/app
-npm install /path/to/kyberware-web-1.0.0-a1.tgz
+npm install /path/to/kyberware-web-1.0.0-a2-1.tgz
 ```
 
 The package ships an ES module, a CommonJS build and type declarations. It also ships
@@ -32,7 +33,7 @@ import { createKyberware } from '@kyberware/web';
 
 const kyberware = createKyberware({
   endpoint: 'https://go.example.com', // the host that routes /v1/* to Kyberware's control plane
-  sdkKey: 'kwsdk_…',                  // an SDK key issued for this site's app in the console
+  sdkKey: 'kwsdk_…',                  // an SDK key of this site's app: kyberware apps sdk-keys create <app>
 });
 
 // From your consent tool. Events tracked before analytics consent are dropped, not kept.

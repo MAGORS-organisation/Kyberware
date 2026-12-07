@@ -280,7 +280,6 @@ public sealed class DomainRepository
             TenantConsentMode = ConsentModeText.Parse(row.TenantConsentMode),
             DomainConsentMode = ConsentModeText.ParseOptional(row.ConsentModeOverride),
             InterstitialBrandJson = row.Branding,
-            DefaultLanguage = null,
             DefaultOg = JsonColumn.ReadOgMeta(row.DefaultOg),
             IsActive = row.IsActive,
         };

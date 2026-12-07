@@ -31,12 +31,10 @@ internal sealed class OgPreviewResult : HtmlPageResult
     private readonly string? _canonicalUrl;
     private readonly string? _continueUrl;
     private readonly string? _linkTitle;
-    private readonly ClientContext _client;
     private readonly DomainRuntimeConfig? _domain;
 
     /// <summary>Creates the result.</summary>
     /// <param name="link">The link being previewed.</param>
-    /// <param name="client">The classified client, supplying the language.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
     /// <param name="canonicalUrl">
     /// The short URL itself, used for <c>og:url</c> and <c>rel=canonical</c>. When absent both are
@@ -49,19 +47,16 @@ internal sealed class OgPreviewResult : HtmlPageResult
     /// </param>
     internal OgPreviewResult(
         LinkSnapshot link,
-        ClientContext client,
         DomainRuntimeConfig? domain,
         string? canonicalUrl,
         string? targetUrl = null)
     {
         ArgumentNullException.ThrowIfNull(link);
-        ArgumentNullException.ThrowIfNull(client);
 
         _og = link.Og.MergeWith(domain?.DefaultOg);
         _canonicalUrl = SafeUrl.Web(canonicalUrl);
         _continueUrl = SafeUrl.Web(targetUrl) ?? SafeUrl.Web(link.TargetUrl) ?? _canonicalUrl;
         _linkTitle = link.Title;
-        _client = client;
         _domain = domain;
     }
 
@@ -71,7 +66,7 @@ internal sealed class OgPreviewResult : HtmlPageResult
     /// <inheritdoc />
     protected override string Render(string nonce, InterstitialOptions options)
     {
-        PageStrings strings = PageStrings.For(_client, _domain, options);
+        PageStrings strings = PageStrings.English;
         PageBranding branding = ResolveBranding(options, _domain);
 
         string title = Coalesce(_og.Title, _linkTitle, branding.ProductName, strings.InterstitialDocumentTitle);
@@ -157,19 +152,12 @@ internal sealed class OgPreviewResult : HtmlPageResult
             .Meta("property", "og:url", _canonicalUrl)
             .Meta("property", "og:image", imageUrl)
             .Meta("property", "og:site_name", _og.SiteName)
-            .Meta("property", "og:locale", Locale(strings.LanguageTag))
+            .Meta("property", "og:locale", "en_US")
             .Meta("name", "twitter:card", Coalesce(_og.TwitterCard, OgMeta.DefaultTwitterCard))
             .Meta("name", "twitter:title", title)
             .Meta("name", "twitter:description", description)
             .Meta("name", "twitter:image", imageUrl);
     }
-
-    /// <summary>Maps a language tag to the underscore form Open Graph expects.</summary>
-    private static string Locale(string languageTag) => languageTag switch
-    {
-        "sk" => "sk_SK",
-        _ => "en_US",
-    };
 
     private static string? Trimmed(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

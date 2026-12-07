@@ -1,18 +1,15 @@
-using Kyberware.Domain.Clients;
-using Kyberware.Domain.Ports;
-
 namespace Kyberware.Edge.Rendering;
 
 /// <summary>
-/// Every user-facing string on every page the edge renders, in the two languages the product ships.
+/// Every user-facing string on every page the edge renders. English is the only language the product
+/// ships.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The strings are compiled constants rather than resource lookups. The pages are on the resolve path,
 /// and a satellite assembly probe plus a <c>ResourceManager</c> lookup per string is measurable there;
 /// more importantly, <c>InvariantGlobalization</c> is on for the whole solution, so culture-driven
-/// resource fallback would not behave the way it appears to. Adding a language means adding a static
-/// instance and a case to <see cref="For(string?, DomainRuntimeConfig?, InterstitialOptions)"/>.
+/// resource fallback would not behave the way it appears to.
 /// </para>
 /// <para>
 /// The copy avoids the second person imperative where the user has no agency ("this link is not
@@ -67,8 +64,11 @@ internal sealed record PageStrings
     /// <summary>Instruction above the claim code.</summary>
     internal required string ClaimCodeLede { get; init; }
 
-    /// <summary>Note about the claim code's lifetime.</summary>
-    internal required string ClaimCodeNote { get; init; }
+    /// <summary>
+    /// Note about the claim code's lifetime. Contains one <c>{0}</c> placeholder for the minutes, which
+    /// <c>Kyberware:Edge:ClaimCode:TtlMinutes</c> keeps at five or more, so one plural form fits.
+    /// </summary>
+    internal required string ClaimCodeNoteFormat { get; init; }
 
     /// <summary>Accessible name prefix read before the claim code's characters.</summary>
     internal required string ClaimCodeAccessiblePrefix { get; init; }
@@ -124,6 +124,18 @@ internal sealed record PageStrings
     /// <summary>Legal basis of the notice and action mechanism.</summary>
     internal required string GoneLegalNote { get; init; }
 
+    /// <summary>Title of the page a blocking routing rule answers with.</summary>
+    internal required string BlockedDocumentTitle { get; init; }
+
+    /// <summary>Heading of the page a blocking routing rule answers with.</summary>
+    internal required string BlockedHeading { get; init; }
+
+    /// <summary>What a blocking rule means for this request, without naming the rule.</summary>
+    internal required string BlockedBody { get; init; }
+
+    /// <summary>What the visitor can do about it.</summary>
+    internal required string BlockedHint { get; init; }
+
     /// <summary>Title of the 429 document.</summary>
     internal required string TooManyDocumentTitle { get; init; }
 
@@ -151,7 +163,7 @@ internal sealed record PageStrings
     /// <summary>Footer label of the privacy link.</summary>
     internal required string PrivacyLabel { get; init; }
 
-    /// <summary>English copy.</summary>
+    /// <summary>The copy every page renders.</summary>
     internal static PageStrings English { get; } = new()
     {
         LanguageTag = "en",
@@ -169,7 +181,7 @@ internal sealed record PageStrings
         StopAutoRedirect = "Stop the automatic redirect",
         ClaimCodeHeading = "Your one-time code",
         ClaimCodeLede = "After installing, enter this code in the app to open the screen this link points to.",
-        ClaimCodeNote = "The code is valid for one hour and can be used once.",
+        ClaimCodeNoteFormat = "The code is valid for {0} minutes and can be used once.",
         ClaimCodeAccessiblePrefix = "Code",
         ConsentPromptHeading = "Open this screen after install",
         ConsentPromptBody = "Allow attribution for this click before opening the store so the app can restore this screen after installation.",
@@ -188,6 +200,10 @@ internal sealed record PageStrings
         GoneAppealEmailLabel = "Write to the abuse contact",
         GoneAppealUnconfigured = "Ask the operator of this instance to review the decision.",
         GoneLegalNote = "Notice and action mechanism under Article 16 of the Digital Services Act.",
+        BlockedDocumentTitle = "Link not available",
+        BlockedHeading = "This link is not available here",
+        BlockedBody = "The owner of this link has limited where or when it can be opened, and this request is outside those limits. The destination is not served, and this page deliberately does not redirect anywhere.",
+        BlockedHint = "If someone sent you this link, ask them whether it is meant to work for you.",
         TooManyDocumentTitle = "Too many requests",
         TooManyHeading = "Too many requests",
         TooManyBody = "This address received too many requests from your network in a short time and is being rate limited. There is nothing wrong with the link itself.",
@@ -198,101 +214,4 @@ internal sealed record PageStrings
         SupportLabel = "Support",
         PrivacyLabel = "Privacy",
     };
-
-    /// <summary>Slovak copy.</summary>
-    internal static PageStrings Slovak { get; } = new()
-    {
-        LanguageTag = "sk",
-        InterstitialDocumentTitle = "Pokračujte v aplikácii",
-        InterstitialHeading = "Pokračujte v aplikácii",
-        InterstitialLede = "Tento prehliadač nedokáže otvoriť aplikáciu sám. Použite tlačidlo nižšie a aplikácia sa otvorí na správnej obrazovke.",
-        OpenInApp = "Otvoriť v aplikácii",
-        ContinueToAppStore = "Pokračovať do App Store",
-        ContinueToGooglePlay = "Pokračovať do Google Play",
-        ContinueToStore = "Pokračovať do obchodu",
-        ContinueToWebsite = "Pokračovať na webovú stránku",
-        DestinationLabel = "Cieľ",
-        CountdownRunning = "Ak sa nič nestane, stránka bude o chvíľu pokračovať sama.",
-        CountdownStopped = "Automatické presmerovanie je zastavené. Pokračujte niektorým tlačidlom vyššie.",
-        StopAutoRedirect = "Zastaviť automatické presmerovanie",
-        ClaimCodeHeading = "Váš jednorazový kód",
-        ClaimCodeLede = "Po inštalácii zadajte tento kód v aplikácii, aby sa otvorila obrazovka, na ktorú odkaz smeruje.",
-        ClaimCodeNote = "Kód platí jednu hodinu a dá sa použiť raz.",
-        ClaimCodeAccessiblePrefix = "Kód",
-        ConsentPromptHeading = "Otvoriť túto obrazovku po inštalácii",
-        ConsentPromptBody = "Povoľte atribúciu tohto kliknutia pred otvorením obchodu, aby aplikácia po inštalácii obnovila túto obrazovku.",
-        ConsentPromptSubmit = "Povoliť atribúciu pre tento odkaz",
-        NotFoundDocumentTitle = "Odkaz nie je dostupný",
-        NotFoundHeading = "Tento odkaz nie je dostupný",
-        NotFoundBody = "Adresa, ktorú ste otvorili, na tejto doméne nikam nevedie.",
-        NotFoundHint = "Ak vám odkaz niekto poslal, poproste ho, nech ho pošle znova.",
-        GoneDocumentTitle = "Odkaz bol odstránený",
-        GoneHeading = "Tento odkaz bol odstránený",
-        GoneBody = "Bol vyradený z prevádzky po nahlásení zneužitia. Cieľ sa už neservíruje a táto stránka zámerne nikam nepresmeruje.",
-        GoneRetention = "Odkaz aj hlásenie zostávajú uchované, aby sa rozhodnutie dalo preskúmať. Nič nebolo potichu zmazané.",
-        GoneAppealHeading = "Odvolanie proti rozhodnutiu",
-        GoneAppealBody = "Ak ste tento odkaz vytvorili a myslíte si, že odstránenie je chybné, môžete požiadať o preskúmanie. Uveďte celú adresu, ktorej sa žiadosť týka.",
-        GoneAppealFormLabel = "Otvoriť formulár odvolania",
-        GoneAppealEmailLabel = "Napísať na kontakt pre zneužitie",
-        GoneAppealUnconfigured = "O preskúmanie rozhodnutia požiadajte prevádzkovateľa tejto inštancie.",
-        GoneLegalNote = "Mechanizmus nahlasovania a nápravy podľa článku 16 nariadenia o digitálnych službách.",
-        TooManyDocumentTitle = "Priveľa požiadaviek",
-        TooManyHeading = "Priveľa požiadaviek",
-        TooManyBody = "Táto adresa dostala z vašej siete priveľa požiadaviek za krátky čas a je dočasne obmedzená. So samotným odkazom nie je nič v neporiadku.",
-        TooManyRetryAfterFormat = "Skúste to znova o {0} sekúnd.",
-        TooManyRetryGeneric = "Skúste to znova o chvíľu.",
-        PreviewContinue = "Pokračovať",
-        QrAccessibleNameFormat = "QR kód pre {0}",
-        SupportLabel = "Podpora",
-        PrivacyLabel = "Súkromie",
-    };
-
-    /// <summary>
-    /// Picks the copy for one response: the client's own preference first, the link domain's default
-    /// second, the instance default third, English last.
-    /// </summary>
-    /// <param name="clientLanguage">Primary subtag taken from <c>Accept-Language</c>, lowercase.</param>
-    /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    /// <param name="options">The instance defaults.</param>
-    /// <returns>The copy to render.</returns>
-    internal static PageStrings For(string? clientLanguage, DomainRuntimeConfig? domain, InterstitialOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-
-        return Match(clientLanguage)
-            ?? Match(domain?.DefaultLanguage)
-            ?? Match(options.DefaultLanguage)
-            ?? English;
-    }
-
-    /// <summary>Picks the copy for one response from a classified client.</summary>
-    /// <param name="client">The classified client.</param>
-    /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    /// <param name="options">The instance defaults.</param>
-    /// <returns>The copy to render.</returns>
-    internal static PageStrings For(ClientContext? client, DomainRuntimeConfig? domain, InterstitialOptions options) =>
-        For(client?.Language, domain, options);
-
-    private static PageStrings? Match(string? language)
-    {
-        if (string.IsNullOrWhiteSpace(language))
-        {
-            return null;
-        }
-
-        ReadOnlySpan<char> tag = language.AsSpan().Trim();
-        int separator = tag.IndexOfAny('-', '_');
-
-        if (separator > 0)
-        {
-            tag = tag[..separator];
-        }
-
-        if (tag.Equals("sk", StringComparison.OrdinalIgnoreCase))
-        {
-            return Slovak;
-        }
-
-        return tag.Equals("en", StringComparison.OrdinalIgnoreCase) ? English : null;
-    }
 }

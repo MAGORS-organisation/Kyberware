@@ -1,5 +1,5 @@
 using Kyberware.Control.Configuration;
-using Kyberware.Control.Features.Auth;
+using Kyberware.Domain.Contracts;
 using Microsoft.Extensions.Options;
 using Xunit;
 

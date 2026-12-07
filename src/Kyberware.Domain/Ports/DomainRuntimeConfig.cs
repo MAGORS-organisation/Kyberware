@@ -32,9 +32,6 @@ public sealed record DomainRuntimeConfig
     /// <summary>Serialized branding for the interstitial page.</summary>
     public string? InterstitialBrandJson { get; init; }
 
-    /// <summary>Language used for the interstitial when the client expresses no preference.</summary>
-    public string? DefaultLanguage { get; init; }
-
     /// <summary>Open Graph metadata a link falls back to when it defines none.</summary>
     public OgMeta? DefaultOg { get; init; }
 

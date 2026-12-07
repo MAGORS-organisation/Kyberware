@@ -58,48 +58,6 @@ public sealed class ControlHardeningTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    [Theory]
-    [InlineData("/", true)]
-    [InlineData("/admin", true)]
-    [InlineData("/admin/index.html", true)]
-    [InlineData("/admin/links", true)]
-    [InlineData("/index.html", false)]
-    [InlineData("/console.css", false)]
-    [InlineData("/console.js", false)]
-    [InlineData("/api/v1/links", false)]
-    [InlineData("/openapi/v1.json", false)]
-    public void IsConsolePath_MatchesSpaAndRootOnly(string path, bool expected) =>
-        Assert.Equal(expected, AdminConsoleSecurityHeaders.IsConsolePath(new PathString(path)));
-
-    [Fact]
-    public void AdminSpaHtml_UsesExternalAssetsOnlyWithoutInlineCodeOrStyles()
-    {
-        string repoRoot = Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-
-        string sourceHtml = File.ReadAllText(Path.Combine(repoRoot, "src", "Kyberware.Admin.Web", "index.html"));
-        AssertExternalAssetsOnly(sourceHtml);
-
-        string builtAdminIndex = Path.Combine(repoRoot, "src", "Kyberware.Control", "wwwroot", "admin", "index.html");
-        if (File.Exists(builtAdminIndex))
-        {
-            AssertExternalAssetsOnly(File.ReadAllText(builtAdminIndex));
-        }
-
-        string legacyWwwroot = Path.Combine(repoRoot, "src", "Kyberware.Control", "wwwroot");
-        Assert.False(File.Exists(Path.Combine(legacyWwwroot, "index.html")));
-        Assert.False(File.Exists(Path.Combine(legacyWwwroot, "console.css")));
-        Assert.False(File.Exists(Path.Combine(legacyWwwroot, "console.js")));
-    }
-
-    private static void AssertExternalAssetsOnly(string html)
-    {
-        Assert.DoesNotContain("<style", html, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(" style=", html, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("<script>", html, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("<script type=\"module\" ", html, StringComparison.OrdinalIgnoreCase);
-    }
-
     private sealed class ControlProdHost(bool exposeApiDocs) : WebApplicationFactory<KyberwareControlOptions>
     {
         private IReadOnlyDictionary<string, string?> Settings =>
@@ -111,7 +69,6 @@ public sealed class ControlHardeningTests
                 ["Kyberware:Crypto:MasterSecret"] = "kyberware-security-tests-master-secret-000000000000000",
                 ["Kyberware:Workers:Enabled"] = "false",
                 ["Kyberware:Bootstrap:Enabled"] = "false",
-                ["Kyberware:Control:ServeAdminSpa"] = "false",
                 ["Kyberware:Control:ExposeApiDocs"] = exposeApiDocs ? "true" : "false",
                 ["Kyberware:Telemetry:Otlp:Enabled"] = "false",
             };

@@ -1,9 +1,22 @@
 # =============================================================================
-# CI — build, analyzers, format, the four test suites, coverage gate.
+# CI — build, analyzers, format, the five test suites, coverage gate, CLI tests on Windows and macOS.
 #
 #   restore (locked)  →  build -warnaserror  →  dotnet format --verify-no-changes
 #   →  Kyberware.UnitTests  →  Kyberware.ContractTests  →  Kyberware.SecurityTests  →  Kyberware.IntegrationTests
-#   →  TRX summaries  →  merged Cobertura  →  coverage gate  →  TestResults artefact
+#   →  Kyberware.Cli.Tests  →  TRX summaries  →  merged Cobertura  →  coverage gate  →  TestResults artefact
+#
+# The kyberware CLI has platform-specific code (Windows Credential Manager and access control lists,
+# macOS Keychain, Unix file modes, the Linux Secret Service), so its tests also run in the
+# cli-platforms job on Windows and macOS; the build-test job covers Linux.
+#
+# The CLI's release archives are built here as release.yml builds them, with .github/scripts/cli-package.py on
+# the same hosts, so a packaging break shows on the pull request and not on a tag:
+#   CLI package (windows)  win-x64 (started), win-arm64, osx-x64, osx-arm64 on windows-latest
+#   CLI package (linux)    the single-file analyzer check, then linux-x64 (started) and linux-arm64 on ubuntu-latest
+#   CLI package (macos)    starts the two macOS programs from the windows job on macos-latest (osx-x64 under
+#                          Rosetta when the runner has it)
+# Version files agree: every file that pins the release (.github/scripts/version-files.sh) pins the one
+# Directory.Build.props names, so a tag of that version passes release.yml's check of the same files.
 #
 # Test hosts: xunit.v3 v4 in-process runner (NOT VSTest, NOT `dotnet test`). Each suite is an
 # executable run with `dotnet run --project … -- <runner options>`; the runner's TRX switch is
@@ -43,7 +56,9 @@ env:
   DOTNET_GENERATE_ASPNET_CERTIFICATE: "false"
   NUGET_XMLDOC_MODE: skip
   # Directory.Build.props: CI=true (or GITHUB_ACTIONS) turns on ContinuousIntegrationBuild and
-  # RestoreLockedMode for every project that has packages.lock.json — all of them.
+  # RestoreLockedMode for every project that has packages.lock.json — all of them. The one exception
+  # is the Dependabot updater (DEPENDABOT=true), which has to rewrite lock files; workflow runs never
+  # set DEPENDABOT, and the restore step below passes --locked-mode explicitly in any case.
   CI: "true"
 
 jobs:
@@ -123,12 +138,26 @@ jobs:
           dotnet-coverage collect --output-format cobertura --output "$RESULTS_DIR/coverage/Kyberware.IntegrationTests.cobertura.xml" \
             "dotnet run --project tests/Kyberware.IntegrationTests --configuration Release --no-build -- -result-trx $RESULTS_DIR/Kyberware.IntegrationTests.trx"
 
+      - name: Install zsh and fish
+        # The completion smoke tests (Completion/ShellSmokeTests) skip a shell that is missing; with
+        # both installed, the zsh and fish completion scripts run end to end on Linux.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends zsh fish
+
+      - name: Kyberware.Cli.Tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          dotnet-coverage collect --output-format cobertura --output "$RESULTS_DIR/coverage/Kyberware.Cli.Tests.cobertura.xml" \
+            "dotnet run --project tests/Kyberware.Cli.Tests --configuration Release --no-build -- -result-trx $RESULTS_DIR/Kyberware.Cli.Tests.trx"
+
       # ---- reporting ---------------------------------------------------------------------------
 
       - name: Test summaries
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          for suite in Kyberware.UnitTests Kyberware.ContractTests Kyberware.SecurityTests Kyberware.IntegrationTests; do
+          for suite in Kyberware.UnitTests Kyberware.ContractTests Kyberware.SecurityTests Kyberware.IntegrationTests Kyberware.Cli.Tests; do
             python3 .github/scripts/trx-summary.py "$RESULTS_DIR/$suite.trx" --name "$suite" >> "$GITHUB_STEP_SUMMARY"
           done
 
@@ -160,3 +189,180 @@ jobs:
           path: TestResults/
           if-no-files-found: warn
           retention-days: 14
+
+  cli-platforms:
+    # The CLI's Windows-only and macOS-only code (credential stores, access control lists) and its
+    # Unix file-mode tests only run on those systems; the build-test job above covers Linux.
+    name: CLI tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 11
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+          cache: true
+          cache-dependency-path: "**/packages.lock.json"
+
+      - name: Restore (locked mode, solution level)
+        run: dotnet restore Kyberware.sln --locked-mode
+
+      - name: Kyberware.Cli.Tests
+        run: dotnet run --project tests/Kyberware.Cli.Tests --configuration Release --no-restore
+
+  cli-package:
+    # The six release programs of the CLI, each built, checked and archived by .github/scripts/cli-package.py as in
+    # release.yml: Windows builds the Windows and macOS programs, Linux the Linux ones (both verify NuGet package
+    # signatures). Each runner starts its own x64 program; cli-package-macos starts the macOS ones. No Actions cache:
+    # the program bundles what the package folder holds, so it comes from a fresh restore, as in a release.
+    name: CLI package (${{ matrix.host }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: windows
+            os: windows-latest
+          - host: linux
+            os: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 11
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+          cache: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Single-file check (IL3000 and related)
+        # The release build turns the single-file analyzer off, because its package would tie the release lock to
+        # the SDK patch; this build runs it against a throw-away lock file (Kyberware.Cli.csproj).
+        if: ${{ matrix.host == 'linux' }}
+        run: >-
+          dotnet build src/Kyberware.Cli/Kyberware.Cli.csproj -c Release -p:KyberwareCliRuntime=linux-x64
+          -p:KyberwareCliSingleFileCheck=true -warnaserror --artifacts-path "$RUNNER_TEMP/single-file-check"
+
+      - name: Package win-x64 (and start it)
+        if: ${{ matrix.host == 'windows' }}
+        shell: bash
+        run: python .github/scripts/cli-package.py package --rid win-x64 --out artifacts/cli --smoke always
+
+      - name: Package win-arm64
+        if: ${{ matrix.host == 'windows' }}
+        shell: bash
+        run: python .github/scripts/cli-package.py package --rid win-arm64 --out artifacts/cli --smoke never
+
+      - name: Package osx-x64
+        if: ${{ matrix.host == 'windows' }}
+        shell: bash
+        run: python .github/scripts/cli-package.py package --rid osx-x64 --out artifacts/cli --smoke never
+
+      - name: Package osx-arm64
+        if: ${{ matrix.host == 'windows' }}
+        shell: bash
+        run: python .github/scripts/cli-package.py package --rid osx-arm64 --out artifacts/cli --smoke never
+
+      - name: Package linux-x64 (and start it)
+        if: ${{ matrix.host == 'linux' }}
+        shell: bash
+        run: python .github/scripts/cli-package.py package --rid linux-x64 --out artifacts/cli --smoke always
+
+      - name: Package linux-arm64
+        if: ${{ matrix.host == 'linux' }}
+        shell: bash
+        run: python .github/scripts/cli-package.py package --rid linux-arm64 --out artifacts/cli --smoke never
+
+      - name: Hand the macOS archives to cli-package-macos
+        if: ${{ matrix.host == 'windows' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-package-macos-input
+          path: |
+            artifacts/cli/kyberware-cli-*-macos-*.tar.gz
+            artifacts/cli/kyberware-cli-*-macos-*.tar.gz.manifest.json
+          if-no-files-found: error
+          retention-days: 1
+
+  cli-package-macos:
+    # The macOS programs are built on Windows (cli-package); this job unpacks and starts them on a Mac.
+    name: CLI package (macos)
+    needs: cli-package
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Download the macOS archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-package-macos-input
+          path: in
+
+      - name: Start osx-arm64
+        shell: bash
+        run: |
+          archives=(in/kyberware-cli-*-macos-arm64.tar.gz)
+          python .github/scripts/cli-package.py smoke --archive "${archives[0]}" --rid osx-arm64 --smoke always
+
+      - name: Start osx-x64 (under Rosetta, when the runner has it)
+        shell: bash
+        run: |
+          archives=(in/kyberware-cli-*-macos-x64.tar.gz)
+          python .github/scripts/cli-package.py smoke --archive "${archives[0]}" --rid osx-x64 --smoke auto
+          cat "${archives[0]}.smoke.json"
+
+  version-files:
+    # The files release.yml checks on a tag ("Version files pin this release"), checked here against the release
+    # Directory.Build.props names. The owner and repository are constants: on a fork's own pushes, the fork's owner
+    # would fail the image and link rules.
+    name: Version files agree
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Every version file pins the release of Directory.Build.props
+        run: |
+          # Directory.Build.props is checked out with CRLF on every OS (.gitattributes).
+          prefix=$(sed -n 's#.*<VersionPrefix>\([^<]*\)</VersionPrefix>.*#\1#p' Directory.Build.props | tr -d '\r')
+          suffix=$(sed -n 's#.*<VersionSuffix>\([^<]*\)</VersionSuffix>.*#\1#p' Directory.Build.props | tr -d '\r')
+          if [ "$(printf '%s' "$prefix" | grep -c '')" -ne 1 ] || [ -z "$prefix" ] || [ "$(printf '%s' "$suffix" | grep -c '')" -gt 1 ]; then
+            echo "::error file=Directory.Build.props::expected one VersionPrefix and at most one VersionSuffix"
+            exit 1
+          fi
+          release="$prefix${suffix:+-$suffix}"
+          echo "Directory.Build.props: $release"
+          bash .github/scripts/version-files.sh "$release" magors-organisation MAGORS-organisation/Kyberware
