@@ -384,10 +384,14 @@ public sealed class ShellSmokeTests
 
             await RunFishAsync(fish, fishVersion, rig, assignment + " kyberware li");
             await RunFishAsync(fish, fishVersion, rig, "A=1 env " + assignment + " kyberware li");
-            // A quoted value with a blank is not parsed by the script's expression: fish runs nothing.
+            // A quoted value with a blank: fish 3 hands the script the line with it, the script's expression stops at
+            // the quote and nothing runs; fish 4 hands it the line without its variable overrides, so the CLI is asked
+            // about the words after the program word alone. Either way the value never reaches the CLI.
             int before = Calls(log).Count;
             await RunFishAsync(fish, fishVersion, rig, QuotedAssignment + " kyberware li");
-            Assert.Equal(before, Calls(log).Count);
+            List<List<string>> added = Calls(log).Skip(before).ToList();
+            Assert.True(added.Count <= 1, "fish ran the CLI " + added.Count + " times for one completion.");
+            Assert.All(added, call => Assert.StartsWith("kyberware", call[^1], StringComparison.Ordinal));
         }
 
         string recorded = File.Exists(log) ? await File.ReadAllTextAsync(log, TestContext.Current.CancellationToken) : string.Empty;
