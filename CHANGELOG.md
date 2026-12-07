@@ -5,7 +5,7 @@ All notable changes to Kyberware are listed here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Alpha releases (`-aN`), their trial
 builds (`-aN-M`) and release candidates (`-rc.N`) may still change the API and the configuration.
 
-## [Unreleased]
+## [1.0.0-a1-2] - 2026-12-07
 
 ### Changed
 
@@ -117,6 +117,7 @@ The first public alpha.
   - A backend that relays SDK calls from one address shares one budget across all its users. Such a
     setup has to raise or switch off these limits.
 
-[Unreleased]: https://github.com/MAGORS-organisation/Kyberware/compare/v1.0.0-a1-1...HEAD
+[Unreleased]: https://github.com/MAGORS-organisation/Kyberware/compare/v1.0.0-a1-2...HEAD
+[1.0.0-a1-2]: https://github.com/MAGORS-organisation/Kyberware/releases/tag/v1.0.0-a1-2
 [1.0.0-a1-1]: https://github.com/MAGORS-organisation/Kyberware/releases/tag/v1.0.0-a1-1
 [1.0.0-a1]: https://github.com/MAGORS-organisation/Kyberware/releases/tag/v1.0.0-a1
