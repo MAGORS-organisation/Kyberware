@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Net;
 
 using Kyberware.Domain.Clients;
 using Kyberware.Domain.Links;
@@ -193,6 +194,57 @@ public sealed class InterstitialRenderingTests
     }
 
     [Fact]
+    public async Task Interstitial_ShowingAClaimCode_KeepsTheStoreAnchorButDoesNotLeaveOnItsOwn()
+    {
+        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.Page(
+            Link(),
+            WebDecision(),
+            IosBrowserClient(),
+            "https://apps.apple.com/app/id123",
+            deeplinkUrl: "myapp://shop/summer",
+            claimCode: "ACDEFG"));
+
+        // Mobile Safari would otherwise get the 1.2 second redirect, and the user would land in the App
+        // Store before reading the code the page exists to show.
+        Assert.Contains(">ACDEFG</span>", page.Html, StringComparison.Ordinal);
+        Assert.Contains("href=\"https://apps.apple.com/app/id123\"", page.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-kyberware-delay", page.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script", page.Html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Interstitial_InABrowserWithoutAClaimCode_KeepsTheTimedRedirect()
+    {
+        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.Page(
+            Link(),
+            WebDecision(),
+            IosBrowserClient(),
+            "https://apps.apple.com/app/id123",
+            deeplinkUrl: "myapp://shop/summer"));
+
+        Assert.Contains("data-kyberware-delay=\"1200\"", page.Html, StringComparison.Ordinal);
+        Assert.Contains("<script", page.Html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Interstitial_StatesTheLifetimeTheClaimCodeWasStoredWith()
+    {
+        RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.Page(
+            Link(),
+            WebDecision(),
+            IosBrowserClient(),
+            "https://apps.apple.com/app/id123",
+            deeplinkUrl: null,
+            claimCode: "ACDEFG",
+            claimCodeTtlMinutes: 15));
+
+        Assert.Contains(
+            "The code is valid for 15 minutes and can be used once.",
+            WebUtility.HtmlDecode(page.Html),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Interstitial_EveryScriptElementCarriesTheNonceFromTheHeader()
     {
         RenderedPage page = await RenderedPage.RenderAsync(InterstitialResults.Page(
@@ -301,6 +353,41 @@ public sealed class InterstitialRenderingTests
         Assert.NotEmpty(page.Body);
     }
 
+    /// <summary>
+    /// A blocking rule is a geo block, a time window or a kill switch the owner set up. Its page shares
+    /// the 410 with the quarantine page and nothing else: no abuse report, no appeal, no legal note,
+    /// and no redirect.
+    /// </summary>
+    [Fact]
+    public async Task Blocked_IsANeutralPageDistinctFromTheQuarantinePage()
+    {
+        RenderedPage blocked = await RenderedPage.RenderAsync(InterstitialResults.Blocked());
+        RenderedPage gone = await RenderedPage.RenderAsync(InterstitialResults.Gone());
+
+        Assert.Equal(StatusCodes.Status410Gone, blocked.Status);
+        Assert.Empty(blocked.Headers.Location.ToString());
+        Assert.Equal("no-store", blocked.Headers.CacheControl.ToString());
+        Assert.Contains("kyberware-page-blocked", blocked.Html, StringComparison.Ordinal);
+        Assert.Contains("noindex", blocked.Html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<a ", blocked.Html, StringComparison.Ordinal);
+
+        PageStrings strings = PageStrings.English;
+        string blockedText = WebUtility.HtmlDecode(blocked.Html);
+        string goneText = WebUtility.HtmlDecode(gone.Html);
+
+        Assert.Contains(strings.BlockedHeading, blockedText, StringComparison.Ordinal);
+        Assert.Contains(strings.BlockedBody, blockedText, StringComparison.Ordinal);
+
+        foreach (string quarantineCopy in new[]
+                 {
+                     strings.GoneHeading, strings.GoneBody, strings.GoneAppealHeading, strings.GoneLegalNote,
+                 })
+        {
+            Assert.Contains(quarantineCopy, goneText, StringComparison.Ordinal);
+            Assert.DoesNotContain(quarantineCopy, blockedText, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public async Task TooManyRequests_CarriesRetryAfter()
     {
@@ -379,6 +466,15 @@ public sealed class InterstitialRenderingTests
         Platform = Platform.Ios,
         DeviceClass = DeviceClass.Phone,
         Channel = ClientChannel.InAppInstagram,
+        Language = "en",
+        ReceivedAt = Now,
+    };
+
+    private static ClientContext IosBrowserClient() => new()
+    {
+        Platform = Platform.Ios,
+        DeviceClass = DeviceClass.Phone,
+        Channel = ClientChannel.Browser,
         Language = "en",
         ReceivedAt = Now,
     };

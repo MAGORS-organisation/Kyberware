@@ -57,9 +57,9 @@ public sealed class WebhookEventInputTests
     }
 
     [Fact]
-    public void The_events_this_release_never_sends_are_link_created_and_link_updated()
+    public void Link_created_and_link_updated_are_ordinary_events()
     {
-        Assert.Equal(["link.created", "link.updated"], WebhookEventInput.NotSent);
+        Assert.Equal(["link.created", "link.updated"], WebhookEventInput.Parse(["link.created,link.updated"]));
         Assert.Equal("webhook.test", WebhookEventInput.TestEvent);
     }
 }

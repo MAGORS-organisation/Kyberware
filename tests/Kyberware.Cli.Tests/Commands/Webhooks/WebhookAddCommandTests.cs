@@ -208,21 +208,21 @@ public sealed class WebhookAddCommandTests
         Assert.EndsWith(" events go to 10.0.0.5:8080/hook.", cli.StdoutLines[0], StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("link.created", "link.created")]
-    [InlineData("link.updated,attribution.created", "link.updated")]
-    [InlineData("link.created,link.updated", "link.created or link.updated")]
-    public async Task Events_this_release_never_sends_are_warned_about(string events, string named)
+    [Fact]
+    public async Task Link_created_and_link_updated_add_without_a_warning()
     {
         using CliHarness cli = new();
         await cli.SeedSignedInAsync();
         WebhookFixtures.AnswerWebhooks(cli);
-        AnswerCreated(cli, WebhookFixtures.CreatedObject(events: events.Split(',')));
+        AnswerCreated(cli, WebhookFixtures.CreatedObject(events: ["link.created", "link.updated"]));
 
-        int exit = await cli.RunAsync("webhooks", "add", WebhookFixtures.Url, "--event", events);
+        int exit = await cli.RunAsync("webhooks", "add", WebhookFixtures.Url, "--event", "link.created,link.updated");
 
         Assert.Equal(ExitCodes.Success, exit);
-        Assert.Contains("! This release of Kyberware sends no " + named + " events, so the webhook gets none of them.", cli.StderrLines);
+        Assert.Equal([CopyWarning], cli.StderrLines);
+        Assert.Equal(
+            "✓ Webhook 1c4b7a90 added: link.created and link.updated events go to hooks.example.com/kyberware.",
+            cli.StdoutLines[0]);
     }
 
     [Fact]

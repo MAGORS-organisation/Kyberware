@@ -56,7 +56,7 @@ public sealed class LinkTestCommandTests
             "--os", "14",
             "--app-version", "2.1",
             "--country", "sk",
-            "--region", "Bratislava Region",
+            "--region", "bl",
             "--lang", "sk",
             "--channel", "IN_APP_IG",
             "--at", "2026-12-24T18:00",
@@ -71,14 +71,14 @@ public sealed class LinkTestCommandTests
         Assert.Equal("14", (string?)body["os_version"]);
         Assert.Equal("2.1", (string?)body["app_version"]);
         Assert.Equal("SK", (string?)body["country"]);
-        Assert.Equal("Bratislava Region", (string?)body["region"]);
+        Assert.Equal("BL", (string?)body["region"]);
         Assert.Equal("sk", (string?)body["language"]);
         Assert.Equal("in_app_ig", (string?)body["channel"]);
         Assert.Equal("2026-12-24T18:00:00+00:00", (string?)body["at"]);
         Assert.Equal("Custom/1.0", (string?)body["user_agent"]);
         Assert.Equal("c-1", (string?)body["click_id"]);
         Assert.Equal(
-            "Android · Android 14 · Instagram in-app · SK · sk · Bratislava Region · app 2.1 · at 2026-12-24 18:00 · click id c-1",
+            "Android · Android 14 · Instagram in-app · SK · sk · BL · app 2.1 · at 2026-12-24 18:00 · click id c-1",
             cli.DetailValue("Client"));
     }
 
@@ -88,6 +88,8 @@ public sealed class LinkTestCommandTests
     [InlineData(new[] { "--channel", "instagram" }, "--channel must be one of: unknown, browser, crawler, in_app_fb, in_app_ig, in_app_tiktok, in_app_linkedin, in_app_snapchat, in_app_x, in_app_whatsapp, in_app_telegram, in_app_pinterest, in_app_other, app.")]
     [InlineData(new[] { "--country", "SVK" }, "--country must be a two-letter country code such as SK. Use SK.")]
     [InlineData(new[] { "--country", "S1" }, "--country must be a two-letter country code such as SK.")]
+    [InlineData(new[] { "--region", "SK-BL" }, "--region must be an ISO 3166-2 region code without the country, such as BL. Use BL.")]
+    [InlineData(new[] { "--region", "Bratislava Region" }, "--region must be an ISO 3166-2 region code without the country, such as BL.")]
     [InlineData(new[] { "--os-version", "beta" }, "--os-version must be a version such as 17 or 17.4.1.")]
     [InlineData(new[] { "--app-version", "latest" }, "--app-version must be a version such as 17 or 17.4.1.")]
     public async Task Values_the_server_would_silently_ignore_are_refused_before_any_request(string[] options, string message)

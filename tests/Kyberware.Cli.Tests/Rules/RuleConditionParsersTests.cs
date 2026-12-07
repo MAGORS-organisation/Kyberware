@@ -130,7 +130,7 @@ public sealed class RuleConditionParsersTests
         Assert.Equal(["in_app_ig", "browser"], RuleConditionParsers.ParseChannels(["IN_APP_IG", "browser,in_app_ig"]));
         Assert.Equal(["SK", "CZ"], RuleConditionParsers.ParseCountries(["sk,CZ", "Sk"]));
         Assert.Equal(["sk", "pt"], RuleConditionParsers.ParseLanguages(["sk", "pt-BR,SK_sk"]));
-        Assert.Equal(["Bratislava Region", "Trnava"], RuleConditionParsers.ParseRegions([" Bratislava Region , Trnava", "Trnava"]));
+        Assert.Equal(["BL", "KI"], RuleConditionParsers.ParseRegions([" bl , KI", "KI"]));
     }
 
     [Theory]
@@ -171,12 +171,15 @@ public sealed class RuleConditionParsersTests
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("  ")]
-    [InlineData(",")]
-    public void Blank_region_is_a_usage_error(string value)
+    [InlineData("", "--region takes ISO 3166-2 subdivision codes without the country, such as BL or BL,KI.")]
+    [InlineData("  ", "--region takes ISO 3166-2 subdivision codes without the country, such as BL or BL,KI.")]
+    [InlineData(",", "--region takes ISO 3166-2 subdivision codes without the country, such as BL or BL,KI.")]
+    [InlineData("Bratislava Region", "--region takes ISO 3166-2 subdivision codes without the country, such as BL or BL,KI.")]
+    [InlineData("SK-BL", "--region takes ISO 3166-2 subdivision codes without the country, such as BL or BL,KI. Use BL.")]
+    [InlineData("sk-ki", "--region takes ISO 3166-2 subdivision codes without the country, such as BL or BL,KI. Use KI.")]
+    public void Unreadable_region_is_a_usage_error(string value, string message)
     {
-        AssertUsage("--region takes region names; an empty value never matches.", () => RuleConditionParsers.ParseRegions([value]));
+        AssertUsage(message, () => RuleConditionParsers.ParseRegions([value]));
     }
 
     [Fact]
@@ -188,7 +191,7 @@ public sealed class RuleConditionParsersTests
             Language = ["sk"],
             Country = ["SK", "CZ"],
             Platform = ["android"],
-            Region = ["Bratislava"],
+            Region = ["BL"],
         };
 
         Assert.Equal("android-sk-cz-sk-in-app-ig", RuleConditionParsers.GenerateId(when, []));
@@ -200,7 +203,7 @@ public sealed class RuleConditionParsersTests
     {
         RoutingRule[] existing = [RuleSamples.Web("rule", new RuleCondition { Region = ["x"] }), RuleSamples.Web("rule-2", new RuleCondition { Region = ["y"] }), RuleSamples.Default()];
 
-        Assert.Equal("rule-3", RuleConditionParsers.GenerateId(new RuleCondition { Region = ["Bratislava"] }, existing));
+        Assert.Equal("rule-3", RuleConditionParsers.GenerateId(new RuleCondition { Region = ["BL"] }, existing));
         Assert.Equal("default-2", RuleConditionParsers.GenerateId(new RuleCondition { Platform = ["DEFAULT"] }, existing));
         Assert.Equal("ios", RuleConditionParsers.GenerateId(new RuleCondition { Platform = ["ios"] }, existing));
     }

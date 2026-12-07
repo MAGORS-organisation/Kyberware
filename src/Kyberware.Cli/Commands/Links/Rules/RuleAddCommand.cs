@@ -45,11 +45,17 @@ internal static class RuleAddCommand
         Option<string?> id = TextOption("--id", "id", "The id of the new rule. Default: made from its conditions, for example android-sk-cz.");
         Option<string[]> platform = ListOption("--platform", "list", "Match these platforms: ios, android, desktop, other or unknown.");
         Option<string[]> country = ListOption("--country", "list", "Match these countries, as two-letter codes such as SK or SK,CZ.");
-        Option<string[]> region = ListOption("--region", "list", "Match these regions, by the names the GeoIP data gives them.");
+        Option<string[]> region = ListOption(
+            "--region",
+            "list",
+            "Match these regions, as ISO 3166-2 subdivision codes without the country, such as BL or BL,KI.");
         Option<string[]> language = ListOption("--language", "list", "Match these languages, for example en or sk.", "--lang");
         Option<string[]> channel = ListOption("--channel", "list", "Match these channels, for example browser or in_app_ig.");
         Option<string[]> osVersion = ListOption("--os-version", "bounds", "Match these OS versions, for example >=17 or >=17,<18.2.", "--os");
-        Option<string[]> appVersion = ListOption("--app-version", "bounds", "Match these app versions, for example >=2.1.");
+        Option<string[]> appVersion = ListOption(
+            "--app-version",
+            "bounds",
+            "Match these app versions, for example >=2.1. Matches only requests from the SDK or carrying KyberwareSdk/<version>.");
         Option<string?> fromOption = TextOption("--from", "time", "Match from this time on, with its UTC offset, for example 2026-12-24T18:00:00Z. A date alone means 00:00 UTC.");
         Option<string?> toOption = TextOption("--to", "time", "Match until this time, with its UTC offset, for example 2026-12-31T23:00:00Z. A date alone means 00:00 UTC.");
         Option<string[]> hours = ListOption("--hours", "list", "Match these hours of the day in UTC, for example 9-17 or 8,12,18.");

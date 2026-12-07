@@ -16,12 +16,12 @@ public sealed class ProductVersionTests
 {
     public static TheoryData<string, string?, string> Cases => new()
     {
-        { "edge", "1.0.0-a1+0ba672e", "1.0.0-a1" },
+        { "edge", "1.0.0-a2+0ba672e", "1.0.0-a2" },
         { "edge", "1.0.1", "1.0.1" },
         { "edge", null, "2.3.4" },
         { "edge", "", "2.3.4" },
         { "edge", "+0ba672e", "2.3.4" },
-        { "control", "1.0.0-a1+0ba672e", "1.0.0-a1" },
+        { "control", "1.0.0-a2+0ba672e", "1.0.0-a2" },
         { "control", "1.0.1", "1.0.1" },
         { "control", null, "2.3.4" },
         { "control", "", "2.3.4" },

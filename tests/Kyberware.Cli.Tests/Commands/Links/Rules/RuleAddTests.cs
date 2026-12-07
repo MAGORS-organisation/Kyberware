@@ -144,7 +144,8 @@ public sealed class RuleAddTests
     [InlineData(new[] { "--platform", "windows" }, "✗ --platform must be ios, android, desktop, other or unknown.")]
     [InlineData(new[] { "--country", "CZE" }, "✗ --country takes two-letter country codes such as SK or SK,CZ. Use CZ.")]
     [InlineData(new[] { "--language", "english" }, "✗ --language takes language codes such as en or sk.")]
-    [InlineData(new[] { "--region", "" }, "✗ --region takes region names; an empty value never matches.")]
+    [InlineData(new[] { "--region", "" }, "✗ --region takes ISO 3166-2 subdivision codes without the country, such as BL or BL,KI.")]
+    [InlineData(new[] { "--region", "SK-BL" }, "✗ --region takes ISO 3166-2 subdivision codes without the country, such as BL or BL,KI. Use BL.")]
     [InlineData(new[] { "--os-version", ">=x" }, "✗ --os-version takes bounds such as >=17 or >=17,<18.2.")]
     [InlineData(new[] { "--hours", "25" }, "✗ --hours takes UTC hours from 0 to 23, for example 9-17 or 8,12,18.")]
     [InlineData(new[] { "--days", "funday" }, "✗ --days takes days such as mon-fri or sat,sun (or 0-6, where 0 is Sunday).")]
@@ -186,7 +187,7 @@ public sealed class RuleAddTests
 
         int exit = await cli.RunAsync(
             "links", "rules", "add", "autumn", "--id", "promo",
-            "--platform", "iOS,android", "--country", "sk", "--region", "Bratislava Region", "--lang", "sk-SK,cs",
+            "--platform", "iOS,android", "--country", "sk", "--region", "bl", "--lang", "sk-SK,cs",
             "--channel", "in_app_ig", "--os", ">=17,<18.2", "--app-version", "2.1", "--from", "2026-12-24",
             "--to", "2026-12-31T18:00:00+01:00", "--hours", "9-11,17", "--days", "mon-wed", "--ab", "B=30", "--ab", "C=20%",
             "--then", "app_only", "--deeplink-path", "/promo", "--interstitial", "never", "--referrer-template", "utm_source={source}");
@@ -196,7 +197,7 @@ public sealed class RuleAddTests
         JsonNode when = rule["when"]!;
         Assert.True(RuleCommandSupport.SameJson(JsonNode.Parse("""["ios","android"]"""), when["platform"]));
         Assert.True(RuleCommandSupport.SameJson(JsonNode.Parse("""["SK"]"""), when["country"]));
-        Assert.True(RuleCommandSupport.SameJson(JsonNode.Parse("""["Bratislava Region"]"""), when["region"]));
+        Assert.True(RuleCommandSupport.SameJson(JsonNode.Parse("""["BL"]"""), when["region"]));
         Assert.True(RuleCommandSupport.SameJson(JsonNode.Parse("""["sk","cs"]"""), when["language"]));
         Assert.True(RuleCommandSupport.SameJson(JsonNode.Parse("""["in_app_ig"]"""), when["channel"]));
         Assert.True(RuleCommandSupport.SameJson(JsonNode.Parse("""{"gte":"17","lt":"18.2"}"""), when["os_version"]));
@@ -210,7 +211,7 @@ public sealed class RuleAddTests
         Assert.True(RuleCommandSupport.SameJson(
             JsonNode.Parse("""{"action":"app_only","deeplink_path":"/promo","referrer_template":"utm_source={source}","interstitial":"never"}"""),
             rule["then"]));
-        Assert.Contains("· Check it: `kyberware links test autumn --preset iphone-instagram --country SK --language sk --region \"Bratislava Region\"`", cli.StdoutLines);
+        Assert.Contains("· Check it: `kyberware links test autumn --preset iphone-instagram --country SK --language sk --region BL`", cli.StdoutLines);
     }
 
     [Fact]
@@ -308,18 +309,36 @@ public sealed class RuleAddTests
     }
 
     [Fact]
-    public async Task The_lint_looks_at_the_new_rule_only()
+    public async Task Advice_looks_at_the_new_rule_only()
     {
         using CliHarness cli = new();
         JsonArray rules = RuleCommandSupport.ThreeRules();
-        rules[1]!["when"]!["country"] = new JsonArray((JsonNode?)"CZE");
+        rules[1]!["when"]!["language"] = new JsonArray((JsonNode?)"sk-SK");
         await RuleCommandSupport.SeedLinkAsync(cli, RuleCommandSupport.Link(rules));
         RuleCommandSupport.EchoPatch(cli);
 
         int exit = await cli.RunAsync("links", "rules", "add", "autumn", "--platform", "desktop", "--then", "block");
 
         Assert.Equal(ExitCodes.Success, exit);
+        Assert.Empty(cli.StderrLines);
         Assert.Equal(new[] { "ios", "android-sk", "desktop", "default" }, RuleCommandSupport.RuleIds(RuleCommandSupport.PatchBody(cli)));
+    }
+
+    [Fact]
+    public async Task An_invalid_stored_rule_stops_the_save_as_the_server_checks_every_rule()
+    {
+        using CliHarness cli = new();
+        JsonArray rules = RuleCommandSupport.ThreeRules();
+        rules[1]!["when"]!["country"] = new JsonArray((JsonNode?)"CZE");
+        await RuleCommandSupport.SeedLinkAsync(cli, RuleCommandSupport.Link(rules));
+
+        int exit = await cli.RunAsync("links", "rules", "add", "autumn", "--platform", "desktop", "--then", "block");
+
+        Assert.Equal(ExitCodes.InvalidData, exit);
+        Assert.Contains(
+            "  Rule 2 \"android-sk\" · when.country[0]: \"CZE\" is not an ISO 3166-1 alpha-2 country code such as \"SK\". Use CZ.",
+            cli.StderrLines);
+        Assert.Empty(cli.RequestsTo(HttpMethod.Patch, LinkFixtures.LinkPath));
     }
 
     [Fact]

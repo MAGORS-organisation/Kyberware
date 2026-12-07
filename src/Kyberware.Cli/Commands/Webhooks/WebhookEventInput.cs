@@ -17,12 +17,6 @@ internal static class WebhookEventInput
     /// <summary>The event that only <c>kyberware webhooks test</c> sends, to any webhook.</summary>
     public const string TestEvent = "webhook.test";
 
-    /// <summary>
-    /// The events this release of Kyberware never sends, although the server accepts them:
-    /// <c>link.created</c> and <c>link.updated</c>.
-    /// </summary>
-    public static IReadOnlyList<string> NotSent { get; } = ["link.created", "link.updated"];
-
     /// <summary>Reads the events.</summary>
     /// <param name="values">The values of <c>--event</c>, or <see langword="null"/> when it was not given.</param>
     /// <returns>The events in their canonical spelling, in the order given, without duplicates.</returns>

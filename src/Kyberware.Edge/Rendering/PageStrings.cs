@@ -64,8 +64,11 @@ internal sealed record PageStrings
     /// <summary>Instruction above the claim code.</summary>
     internal required string ClaimCodeLede { get; init; }
 
-    /// <summary>Note about the claim code's lifetime.</summary>
-    internal required string ClaimCodeNote { get; init; }
+    /// <summary>
+    /// Note about the claim code's lifetime. Contains one <c>{0}</c> placeholder for the minutes, which
+    /// <c>Kyberware:Edge:ClaimCode:TtlMinutes</c> keeps at five or more, so one plural form fits.
+    /// </summary>
+    internal required string ClaimCodeNoteFormat { get; init; }
 
     /// <summary>Accessible name prefix read before the claim code's characters.</summary>
     internal required string ClaimCodeAccessiblePrefix { get; init; }
@@ -121,6 +124,18 @@ internal sealed record PageStrings
     /// <summary>Legal basis of the notice and action mechanism.</summary>
     internal required string GoneLegalNote { get; init; }
 
+    /// <summary>Title of the page a blocking routing rule answers with.</summary>
+    internal required string BlockedDocumentTitle { get; init; }
+
+    /// <summary>Heading of the page a blocking routing rule answers with.</summary>
+    internal required string BlockedHeading { get; init; }
+
+    /// <summary>What a blocking rule means for this request, without naming the rule.</summary>
+    internal required string BlockedBody { get; init; }
+
+    /// <summary>What the visitor can do about it.</summary>
+    internal required string BlockedHint { get; init; }
+
     /// <summary>Title of the 429 document.</summary>
     internal required string TooManyDocumentTitle { get; init; }
 
@@ -166,7 +181,7 @@ internal sealed record PageStrings
         StopAutoRedirect = "Stop the automatic redirect",
         ClaimCodeHeading = "Your one-time code",
         ClaimCodeLede = "After installing, enter this code in the app to open the screen this link points to.",
-        ClaimCodeNote = "The code is valid for one hour and can be used once.",
+        ClaimCodeNoteFormat = "The code is valid for {0} minutes and can be used once.",
         ClaimCodeAccessiblePrefix = "Code",
         ConsentPromptHeading = "Open this screen after install",
         ConsentPromptBody = "Allow attribution for this click before opening the store so the app can restore this screen after installation.",
@@ -185,6 +200,10 @@ internal sealed record PageStrings
         GoneAppealEmailLabel = "Write to the abuse contact",
         GoneAppealUnconfigured = "Ask the operator of this instance to review the decision.",
         GoneLegalNote = "Notice and action mechanism under Article 16 of the Digital Services Act.",
+        BlockedDocumentTitle = "Link not available",
+        BlockedHeading = "This link is not available here",
+        BlockedBody = "The owner of this link has limited where or when it can be opened, and this request is outside those limits. The destination is not served, and this page deliberately does not redirect anywhere.",
+        BlockedHint = "If someone sent you this link, ask them whether it is meant to work for you.",
         TooManyDocumentTitle = "Too many requests",
         TooManyHeading = "Too many requests",
         TooManyBody = "This address received too many requests from your network in a short time and is being rate limited. There is nothing wrong with the link itself.",

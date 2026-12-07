@@ -64,7 +64,7 @@ internal sealed class AppEditCommand
 
     /// <summary><c>--min-version &lt;version&gt;</c>.</summary>
     private readonly Option<string?> _minVersion = AppOptions.MinVersion(
-        "The oldest app version that understands the links. \"\" removes it.");
+        "The oldest app version that understands the links (stored for reference only). \"\" removes it.");
 
     /// <summary><c>--app-clip &lt;bundle-id&gt;</c>.</summary>
     private readonly Option<string?> _appClip = AppOptions.AppClip(

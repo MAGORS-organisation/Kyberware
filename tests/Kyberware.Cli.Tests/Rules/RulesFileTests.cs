@@ -58,7 +58,7 @@ public sealed class RulesFileTests
         Assert.Equal(
             "The rules in rules.yaml are not valid:\n"
             + "Rules (line 1): A default rule is required: exactly one rule must omit \"when\" so that every client resolves to a target.\n"
-            + "Rule 1 \"cz\" · when.country[0] (line 4): \"CZE\" is not a two-letter ISO 3166-1 country code, so this rule never matches. Use CZ.\n"
+            + "Rule 1 \"cz\" · when.country[0] (line 4): \"CZE\" is not an ISO 3166-1 alpha-2 country code such as \"SK\". Use CZ.\n"
             + "Rule 2 \"ios\" · then.store_url (line 8): The \"app_or_store\" and \"store_only\" actions require an absolute http or https store_url.",
             exception.Message);
     }

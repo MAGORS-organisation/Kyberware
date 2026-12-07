@@ -84,33 +84,36 @@ public sealed class RulesValidatorTests
         Assert.Equal(
             new RuleProblem(
                 "rules[0].when",
-                "This rule has an empty \"when\", so it matches every client and the rules after it never match. "
-                + "Remove \"when\" to make it the default rule, or add a condition.",
+                "The condition is empty, so the rule matches every client and no rule after it can ever match. "
+                + "Add at least one condition, or omit \"when\" to make this the default rule.",
                 null,
                 null,
-                RuleProblemSource.Lint),
+                RuleProblemSource.Validator),
             problem);
     }
 
     [Theory]
-    [InlineData("platform", "iphone", "\"iphone\" is not a platform the server knows, so this rule never matches. Use ios, android, desktop, other or unknown.")]
-    [InlineData("channel", "instagram", "\"instagram\" is not a channel the server knows, so this rule never matches. Use one of: unknown, browser, crawler, in_app_fb, in_app_ig, in_app_tiktok, in_app_linkedin, in_app_snapchat, in_app_x, in_app_whatsapp, in_app_telegram, in_app_pinterest, in_app_other, app.")]
-    [InlineData("country", "CZE", "\"CZE\" is not a two-letter ISO 3166-1 country code, so this rule never matches. Use CZ.")]
-    [InlineData("country", "svk", "\"svk\" is not a two-letter ISO 3166-1 country code, so this rule never matches. Use SK.")]
-    [InlineData("country", "Czechia", "\"Czechia\" is not a two-letter ISO 3166-1 country code, so this rule never matches. Use two letters such as SK.")]
-    [InlineData("country", "S1", "\"S1\" is not a two-letter ISO 3166-1 country code, so this rule never matches. Use two letters such as SK.")]
-    [InlineData("language", "english", "\"english\" is not a language code, so this rule never matches. Use a code such as en or sk.")]
-    [InlineData("language", "1-SK", "\"1-SK\" is not a language code, so this rule never matches. Use a code such as en or sk.")]
-    [InlineData("region", "", "An empty value never matches.")]
-    [InlineData("platform", " ", "An empty value never matches.")]
-    [InlineData("country", "", "An empty value never matches.")]
-    [InlineData("language", "", "An empty value never matches.")]
-    [InlineData("channel", "", "An empty value never matches.")]
-    public void Values_that_never_match_are_lint_problems(string field, string value, string message)
+    [InlineData("platform", "iphone", "Unknown platform \"iphone\". Allowed: unknown, ios, android, desktop, other.")]
+    [InlineData("channel", "instagram", "Unknown channel \"instagram\". Allowed: unknown, browser, crawler, in_app_fb, in_app_ig, in_app_tiktok, in_app_linkedin, in_app_snapchat, in_app_x, in_app_whatsapp, in_app_telegram, in_app_pinterest, in_app_other, app.")]
+    [InlineData("country", "CZE", "\"CZE\" is not an ISO 3166-1 alpha-2 country code such as \"SK\". Use CZ.")]
+    [InlineData("country", "svk", "\"svk\" is not an ISO 3166-1 alpha-2 country code such as \"SK\". Use SK.")]
+    [InlineData("country", "Czechia", "\"Czechia\" is not an ISO 3166-1 alpha-2 country code such as \"SK\".")]
+    [InlineData("country", "S1", "\"S1\" is not an ISO 3166-1 alpha-2 country code such as \"SK\".")]
+    [InlineData("region", "Bratislava Region", "\"Bratislava Region\" is not a region code. Use the subdivision part of an ISO 3166-2 code as the GeoIP database reports it: one to three letters or digits, such as \"BL\" for SK-BL.")]
+    [InlineData("region", "SK-BL", "\"SK-BL\" is not a region code. Use the subdivision part of an ISO 3166-2 code as the GeoIP database reports it: one to three letters or digits, such as \"BL\" for SK-BL.")]
+    [InlineData("language", "english", "\"english\" is not a language tag such as \"sk\" or \"sk-SK\"; the rule is matched on its two- or three-letter primary subtag.")]
+    [InlineData("language", "1-SK", "\"1-SK\" is not a language tag such as \"sk\" or \"sk-SK\"; the rule is matched on its two- or three-letter primary subtag.")]
+    [InlineData("language", "sk-", "\"sk-\" is not a language tag such as \"sk\" or \"sk-SK\"; the rule is matched on its two- or three-letter primary subtag.")]
+    [InlineData("region", "", "An empty value can never match; remove it.")]
+    [InlineData("platform", " ", "An empty value can never match; remove it.")]
+    [InlineData("country", "", "An empty value can never match; remove it.")]
+    [InlineData("language", "", "An empty value can never match; remove it.")]
+    [InlineData("channel", "", "An empty value can never match; remove it.")]
+    public void Values_that_never_match_are_refused_by_the_validator(string field, string value, string message)
     {
         RuleProblem problem = Assert.Single(RulesValidator.Validate(RuleSamples.WithCondition(Condition(field, value)), null, null));
 
-        Assert.Equal(new RuleProblem("rules[0].when." + field + "[0]", message, null, null, RuleProblemSource.Lint), problem);
+        Assert.Equal(new RuleProblem("rules[0].when." + field + "[0]", message, null, null, RuleProblemSource.Validator), problem);
     }
 
     [Theory]
@@ -119,7 +122,8 @@ public sealed class RulesValidatorTests
     [InlineData("country", "sk")]
     [InlineData("language", "pt")]
     [InlineData("language", "fil")]
-    [InlineData("region", "Bratislava Region")]
+    [InlineData("region", "BL")]
+    [InlineData("region", "10")]
     public void Values_the_engine_matches_are_accepted(string field, string value)
     {
         Assert.Empty(RulesValidator.Validate(RuleSamples.WithCondition(Condition(field, value)), null, null));
@@ -129,7 +133,7 @@ public sealed class RulesValidatorTests
     [InlineData("eq", "abc")]
     [InlineData("gte", "")]
     [InlineData("lt", "beta")]
-    public void Versions_the_server_cannot_compare_are_lint_problems(string bound, string value)
+    public void Versions_the_server_cannot_compare_are_refused(string bound, string value)
     {
         VersionPredicate predicate = bound switch
         {
@@ -146,37 +150,64 @@ public sealed class RulesValidatorTests
 
         IReadOnlyList<RuleProblem> problems = RulesValidator.Validate(rules, null, null);
 
-        string message = "\"" + value + "\" is not a version such as 17 or 17.4.1.";
+        string message = "\"" + value + "\" is not a version such as \"17.4\"; a bound is compared numerically, one dot-separated component at a time.";
         Assert.Equal(
             [
-                new RuleProblem("rules[0].when.os_version." + bound, message, null, null, RuleProblemSource.Lint),
-                new RuleProblem("rules[1].when.app_version." + bound, message, null, null, RuleProblemSource.Lint),
+                new RuleProblem("rules[0].when.os_version." + bound, message, null, null, RuleProblemSource.Validator),
+                new RuleProblem("rules[1].when.app_version." + bound, message, null, null, RuleProblemSource.Validator),
             ],
             problems);
     }
 
     [Fact]
-    public void Lint_covers_only_the_rules_it_is_asked_to()
+    public void Unsatisfiable_version_bounds_are_refused()
     {
         RoutingRule[] rules =
         [
-            RuleSamples.Web("old", new RuleCondition { Country = ["CZE"] }),
-            RuleSamples.Web("new", new RuleCondition { Country = ["SVK"] }),
+            RuleSamples.Web("os", new RuleCondition { OsVersion = new VersionPredicate { Gte = "18", Lt = "17" } }),
+            RuleSamples.Default(),
+        ];
+
+        RuleProblem problem = Assert.Single(RulesValidator.Validate(rules, null, null));
+
+        Assert.Equal(
+            new RuleProblem(
+                "rules[0].when.os_version",
+                "The version bounds exclude every version, so the rule can never match.",
+                null,
+                null,
+                RuleProblemSource.Validator),
+            problem);
+    }
+
+    [Fact]
+    public void Advice_covers_only_the_rules_it_is_asked_to()
+    {
+        RoutingRule[] rules =
+        [
+            RuleSamples.Web("old", new RuleCondition { Language = ["cs-CZ"] }),
+            RuleSamples.Web("new", new RuleCondition { Language = ["sk-SK"] }),
             RuleSamples.Default(),
         ];
 
         RuleProblem problem = Assert.Single(RulesValidator.Validate(rules, index => index == 1, null));
 
-        Assert.Equal("rules[1].when.country[0]", problem.Path);
+        Assert.Equal("rules[1].when.language[0]", problem.Path);
+        Assert.Equal(RuleProblemSource.Advice, problem.Source);
     }
 
     [Fact]
     public void Lint_scope_does_not_narrow_the_server_checks()
     {
-        RoutingRule[] rules = [RuleSamples.Web("only", new RuleCondition { Country = ["CZE"] })];
+        RoutingRule[] rules =
+        [
+            RuleSamples.Web("only", new RuleCondition { Country = ["CZE"] }),
+            RuleSamples.Default(),
+        ];
 
         RuleProblem problem = Assert.Single(RulesValidator.Validate(rules, static _ => false, null));
 
+        Assert.Equal("rules[0].when.country[0]", problem.Path);
         Assert.Equal(RuleProblemSource.Validator, problem.Source);
     }
 
@@ -203,7 +234,7 @@ public sealed class RulesValidatorTests
     [Theory]
     [InlineData("country", " SK")]
     [InlineData("platform", "ios ")]
-    [InlineData("region", " Bratislava ")]
+    [InlineData("region", " BL ")]
     [InlineData("channel", " browser")]
     public void Value_with_spaces_around_it_gets_advice(string field, string value)
     {

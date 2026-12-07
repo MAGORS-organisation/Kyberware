@@ -120,7 +120,7 @@ public sealed class RuleEditFileTests
             new[]
             {
                 "✗ The rules in " + path + " are not valid:",
-                "  Rule 2 \"android-sk\" · when.country[0] (line 11): \"CZE\" is not a two-letter ISO 3166-1 country code, so this rule never matches. Use CZ.",
+                "  Rule 2 \"android-sk\" · when.country[0] (line 11): \"CZE\" is not an ISO 3166-1 alpha-2 country code such as \"SK\". Use CZ.",
             },
             cli.StderrLines);
         Assert.Empty(cli.RequestsTo(HttpMethod.Patch, LinkFixtures.LinkPath));

@@ -66,7 +66,8 @@ internal sealed class AppAddCommand
         "A custom URL scheme of the app, for example shop; used only as a last resort.");
 
     /// <summary><c>--min-version &lt;version&gt;</c>.</summary>
-    private readonly Option<string?> _minVersion = AppOptions.MinVersion("The oldest app version that understands the links.");
+    private readonly Option<string?> _minVersion = AppOptions.MinVersion(
+        "The oldest app version that understands the links (stored for reference only).");
 
     /// <summary><c>--app-clip &lt;bundle-id&gt;</c>.</summary>
     private readonly Option<string?> _appClip = AppOptions.AppClip(

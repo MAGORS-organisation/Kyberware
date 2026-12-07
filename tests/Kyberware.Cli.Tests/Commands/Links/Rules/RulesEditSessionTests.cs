@@ -14,7 +14,7 @@ public sealed class RulesEditSessionTests
     private const string OpeningLine = "· Opening the rules in fake-editor --wait. Save and close it to apply them.";
 
     private const string CzeProblem =
-        "\"CZE\" is not a two-letter ISO 3166-1 country code, so this rule never matches. Use CZ.";
+        "\"CZE\" is not an ISO 3166-1 alpha-2 country code such as \"SK\". Use CZ.";
 
     [Fact]
     public async Task The_editor_shows_the_header_and_the_rules_and_an_unchanged_file_saves_nothing()

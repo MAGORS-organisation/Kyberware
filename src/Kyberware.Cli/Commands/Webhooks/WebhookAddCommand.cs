@@ -283,13 +283,6 @@ internal sealed class WebhookAddCommand
             output.Warning("Deliveries to " + WebhookDisplay.Host(createdUrl) + " go over plain HTTP, so anyone on the way can read them.");
         }
 
-        IReadOnlyList<string> notSent = [.. events.Where(name => WebhookEventInput.NotSent.Contains(name, StringComparer.Ordinal))];
-        if (notSent.Count > 0)
-        {
-            output.Warning(
-                "This release of Kyberware sends no " + WebhookText.JoinWords(notSent, " or ") + " events, so the webhook gets none of them.");
-        }
-
         if (events.Contains(WebhookEventInput.TestEvent, StringComparer.Ordinal))
         {
             output.Info(

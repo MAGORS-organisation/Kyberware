@@ -38,7 +38,7 @@ Every release attaches one archive per system:
 archive and its Sigstore bundle:
 
 ```sh
-version=1.0.0-a1-2
+version=1.0.0-a2-1
 os=linux
 arch=x64
 archive="kyberware-cli-$version-$os-$arch.tar.gz"
@@ -81,7 +81,7 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
 `%LOCALAPPDATA%\Programs\Kyberware`, a folder that stays the same across upgrades:
 
 ```powershell
-$version = '1.0.0-a1-2'
+$version = '1.0.0-a2-1'
 $arch = 'x64'
 $archive = "kyberware-cli-$version-windows-$arch.zip"
 $base = "https://github.com/MAGORS-organisation/Kyberware/releases/download/v$version"
@@ -675,8 +675,8 @@ kyberware webhooks deliveries replay-dead --limit 100
 ```
 
 - `webhooks add` shows the signing secret once.
-- This release sends no `link.created` or `link.updated` events, although the server accepts them; the CLI warns
-  when you choose them.
+- `link.created` and `link.updated` carry `link_id`, `domain_id`, `slug` and `version`, and are sent for single
+  creates, bulk imports, edits and archiving.
 - `webhooks remove <webhook>` switches a webhook off for good and asks you to type its host.
 - `webhooks deliveries replay <delivery>` sends one failed delivery again.
 

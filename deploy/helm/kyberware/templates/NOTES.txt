@@ -9,10 +9,12 @@ Kyberware {{ .Chart.AppVersion }} — release "{{ .Release.Name }}" in namespace
 Links host: {{ if .Values.ingress.tls.enabled }}https{{ else }}http{{ end }}://{{ .Values.ingress.host }}/
 {{- if .Values.ingress.exposeControlOnHost }}
   CLI server      {{ if .Values.ingress.tls.enabled }}https{{ else }}http{{ end }}://{{ .Values.ingress.host }}/
-  API reference   {{ if .Values.ingress.tls.enabled }}https{{ else }}http{{ end }}://{{ .Values.ingress.host }}/scalar
+{{- if and (has "/scalar" .Values.ingress.controlPaths) (has "/openapi" .Values.ingress.controlPaths) }}
+  API reference   {{ if .Values.ingress.tls.enabled }}https{{ else }}http{{ end }}://{{ .Values.ingress.host }}/scalar/v1  (with Kyberware:Control:ExposeApiDocs=true)
+{{- end }}
 {{- end }}
 {{- with .Values.ingress.controlHost }}
-  control plane   https://{{ . }}/  (CLI server, API /api, reference /scalar)
+  control plane   {{ if $.Values.ingress.tls.enabled }}https{{ else }}http{{ end }}://{{ . }}/  (CLI server, API /api; API reference /scalar/v1 with Kyberware:Control:ExposeApiDocs=true)
 {{- end }}
 
 1. Apple and Google refuse a REDIRECTED association file. Verify both lines print 200:

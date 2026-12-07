@@ -94,7 +94,10 @@ internal sealed class LinkTestCommand
     private readonly Option<string?> _country = Text("--country", "CC", "The two-letter country code of the client, for example SK.");
 
     /// <summary><c>--region</c>.</summary>
-    private readonly Option<string?> _region = Text("--region", "text", "The region of the client, as the GeoIP database names it.");
+    private readonly Option<string?> _region = Text(
+        "--region",
+        "code",
+        "The ISO 3166-2 region code of the client without the country, for example BL.");
 
     /// <summary><c>--language</c>, alias <c>--lang</c>.</summary>
     private readonly Option<string?> _language = Text(
@@ -447,7 +450,7 @@ internal sealed class LinkTestCommand
         string? appText = parse.GetValue(_appVersion);
         string? countryText = parse.GetValue(_country);
         string? channelText = parse.GetValue(_channel);
-        string? region = NullIfBlank(parse.GetValue(_region));
+        string? regionText = parse.GetValue(_region);
         string? language = NullIfBlank(parse.GetValue(_language));
         string? userAgent = NullIfBlank(parse.GetValue(_userAgent));
         string? atText = parse.GetValue(_at);
@@ -456,6 +459,7 @@ internal sealed class LinkTestCommand
         string? osVersion = osText is null ? preset?.OsVersion : ParseVersion("--os-version", osText);
         string? appVersion = appText is null ? null : ParseVersion("--app-version", appText);
         string? country = countryText is null ? null : ParseCountry(countryText);
+        string? region = regionText is null ? null : ParseRegion(regionText);
         string? channel = channelText is null ? preset?.Channel : ParseChannel(channelText);
         DateTimeOffset? at = atText is null ? null : TimeArgument.Parse(atText, context.LocalTimeZone);
 
@@ -479,7 +483,7 @@ internal sealed class LinkTestCommand
             || appText is not null
             || countryText is not null
             || channelText is not null
-            || region is not null
+            || regionText is not null
             || language is not null
             || userAgent is not null;
         return (request, described);
@@ -518,6 +522,25 @@ internal sealed class LinkTestCommand
         const string Message = "--country must be a two-letter country code such as SK.";
         string? alpha2 = CountryCodes.FromAlpha3(code);
         throw new CliException(alpha2 is null ? Message : Message + " Use " + alpha2 + ".", ExitCodes.Usage);
+    }
+
+    /// <summary>Reads <c>--region</c>: an ISO 3166-2 subdivision code without the country, written in upper case.</summary>
+    /// <param name="value">The value as typed.</param>
+    /// <returns>The region code in upper case.</returns>
+    /// <exception cref="CliException">
+    /// The value is not 1 to 3 ASCII letters or digits; a full <c>CC-SUB</c> code adds the subdivision code to use.
+    /// </exception>
+    private static string ParseRegion(string value)
+    {
+        string code = value.Trim();
+        if (RuleConditionParsers.IsRegionCode(code))
+        {
+            return code.ToUpperInvariant();
+        }
+
+        const string Message = "--region must be an ISO 3166-2 region code without the country, such as BL.";
+        string? sub = RuleConditionParsers.SubdivisionFromIso31662(code);
+        throw new CliException(sub is null ? Message : Message + " Use " + sub + ".", ExitCodes.Usage);
     }
 
     /// <summary>Reads a version option, which the server would silently treat as unknown when it holds no number.</summary>

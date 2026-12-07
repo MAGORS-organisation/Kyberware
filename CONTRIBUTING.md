@@ -40,6 +40,12 @@ dotnet run --project tests/Kyberware.IntegrationTests -c Release
 
 The build treats warnings as errors, and the integration tests need Docker.
 
+- **NuGet lock files:** every .NET project has a `packages.lock.json`, and CI restores with
+  `--locked-mode`. A change to `Directory.Packages.props`, to a `PackageReference` or to a
+  `ProjectReference` commits the lock files that change with it: a plain
+  `dotnet restore Kyberware.sln` rewrites the ones that no longer match (run it with `CI`,
+  `GITHUB_ACTIONS` and `TF_BUILD` unset, because those turn locked mode on). Check them the way CI
+  does with `dotnet restore Kyberware.sln --locked-mode`.
 - **CLI** (`src/Kyberware.Cli`): part of `Kyberware.sln`, built with the commands above and tested by
   `tests/Kyberware.Cli.Tests`.
   - A test parses every `kyberware` command written in `docs/cli.md`, the README and the SDK guides,

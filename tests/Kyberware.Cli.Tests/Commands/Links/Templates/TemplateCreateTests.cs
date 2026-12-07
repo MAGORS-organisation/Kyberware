@@ -233,7 +233,7 @@ public sealed class TemplateCreateTests
         Assert.Equal(ExitCodes.InvalidData, exit);
         string[] lines = cli.StderrLines;
         Assert.Equal("✗ The rules in " + path + " are not valid:", lines[0]);
-        Assert.StartsWith("  Rule 1 \"cz\" · when.country[0] (line 4): \"CZE\" is not a two-letter ISO 3166-1 country code", lines[1], StringComparison.Ordinal);
+        Assert.StartsWith("  Rule 1 \"cz\" · when.country[0] (line 4): \"CZE\" is not an ISO 3166-1 alpha-2 country code", lines[1], StringComparison.Ordinal);
         Assert.Empty(cli.Requests);
     }
 

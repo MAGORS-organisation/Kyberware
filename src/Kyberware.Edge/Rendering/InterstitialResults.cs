@@ -1,3 +1,5 @@
+using Kyberware.Edge.Configuration;
+
 namespace Kyberware.Edge.Rendering;
 
 /// <summary>
@@ -134,9 +136,10 @@ internal static class InterstitialResults
     /// <param name="client">The classified client.</param>
     /// <param name="fallbackUrl">The store or web URL, as built by <see cref="RoutingUrlBuilder"/>.</param>
     /// <param name="deeplinkUrl">The deep link URL, or <see langword="null"/> when the link has none.</param>
-    /// <param name="domain">The link domain's runtime configuration, for branding and language.</param>
+    /// <param name="domain">The link domain's runtime configuration, for branding.</param>
     /// <param name="claimCode">The one-time code issued for this click, or <see langword="null"/>.</param>
     /// <param name="consentToken">Single-use token allowing deferred attribution opt-in on <c>POST /_dl/consent</c>, or <see langword="null"/>.</param>
+    /// <param name="claimCodeTtlMinutes">How long <paramref name="claimCode"/> stays redeemable, which the page states.</param>
     /// <returns>A 200 HTML response, or the 404 page when nothing safe can be offered.</returns>
     /// <remarks>
     /// This is the overload the resolve pipeline uses. It exists so that the URLs are built exactly once,
@@ -152,7 +155,8 @@ internal static class InterstitialResults
         string? deeplinkUrl,
         DomainRuntimeConfig? domain = null,
         string? claimCode = null,
-        string? consentToken = null)
+        string? consentToken = null,
+        int claimCodeTtlMinutes = EdgeClaimCodeOptions.DefaultTtlMinutes)
     {
         ArgumentNullException.ThrowIfNull(link);
         ArgumentNullException.ThrowIfNull(decision);
@@ -186,7 +190,8 @@ internal static class InterstitialResults
             client,
             domain,
             claimCode,
-            consentToken);
+            consentToken,
+            claimCodeTtlMinutes);
     }
 
     /// <summary>
@@ -224,6 +229,19 @@ internal static class InterstitialResults
     /// <returns>A 410 HTML response that redirects nowhere.</returns>
     internal static IResult Gone(DomainRuntimeConfig? domain = null) =>
         new GonePageResult(domain);
+
+    /// <summary>
+    /// The 410 page for a request one of the link's own routing rules refuses: a geo block, a time
+    /// window or a kill switch.
+    /// </summary>
+    /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
+    /// <returns>A 410 HTML response with neutral copy that redirects nowhere.</returns>
+    /// <remarks>
+    /// It takes no link and no decision, so it cannot name the destination the rule withholds, and it
+    /// is not the quarantine page: a blocking rule is the owner's choice, not an abuse finding.
+    /// </remarks>
+    internal static IResult Blocked(DomainRuntimeConfig? domain = null) =>
+        new BlockedPageResult(domain);
 
     /// <summary>
     /// The 404 page. The same page, byte for byte, for every reason a slug does not resolve.

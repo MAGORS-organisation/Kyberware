@@ -42,8 +42,8 @@ internal static class RuleConditionParsers
     /// <summary>The message for an unreadable <c>--language</c>.</summary>
     private const string LanguageMessage = "--language takes language codes such as en or sk.";
 
-    /// <summary>The message for a blank <c>--region</c>.</summary>
-    private const string RegionMessage = "--region takes region names; an empty value never matches.";
+    /// <summary>The message for an unreadable <c>--region</c>.</summary>
+    private const string RegionMessage = "--region takes ISO 3166-2 subdivision codes without the country, such as BL or BL,KI.";
 
     /// <summary>The days of the week by name, 0 = Sunday.</summary>
     private static readonly string[] DayNames = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -323,29 +323,60 @@ internal static class RuleConditionParsers
         return NotEmpty(languages, LanguageMessage);
     }
 
-    /// <summary>Reads <c>--region</c>: region names as the GeoIP provider writes them.</summary>
+    /// <summary>Reads <c>--region</c>: ISO 3166-2 subdivision codes without the country, written in upper case.</summary>
     /// <param name="values">The option's values.</param>
-    /// <returns>The region names, trimmed, without repeats.</returns>
-    /// <exception cref="CliException"><c>--region takes region names; an empty value never matches.</c></exception>
+    /// <returns>The region codes in upper case, without repeats.</returns>
+    /// <exception cref="CliException">
+    /// <c>--region takes ISO 3166-2 subdivision codes without the country, such as BL or BL,KI.</c>,
+    /// with <c> Use BL.</c> when a full <c>SK-BL</c> code was given.
+    /// </exception>
     public static string[] ParseRegions(IEnumerable<string> values)
     {
         ArgumentNullException.ThrowIfNull(values);
 
         List<string> regions = [];
-        foreach (string? value in values)
+        foreach (string entry in Split(values))
         {
-            if (string.IsNullOrWhiteSpace(value))
+            if (!IsRegionCode(entry))
             {
-                throw Usage(RegionMessage);
+                throw Usage(SubdivisionFromIso31662(entry) is { } sub ? RegionMessage + " Use " + sub + "." : RegionMessage);
             }
 
-            foreach (string entry in Split([value]))
-            {
-                AddDistinct(regions, entry);
-            }
+            AddDistinct(regions, entry.ToUpperInvariant());
         }
 
         return NotEmpty(regions, RegionMessage);
+    }
+
+    /// <summary>Whether a value is an ISO 3166-2 subdivision code: one to three ASCII letters or digits.</summary>
+    internal static bool IsRegionCode(string value)
+    {
+        if (value.Length is < 1 or > 3)
+        {
+            return false;
+        }
+
+        foreach (char c in value)
+        {
+            if (!char.IsAsciiLetterOrDigit(c))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Extracts the uppercase subdivision part when <paramref name="value"/> has the <c>CC-SUB</c> shape.</summary>
+    internal static string? SubdivisionFromIso31662(string value)
+    {
+        if (value.Length < 4 || value[2] != '-' || !char.IsAsciiLetter(value[0]) || !char.IsAsciiLetter(value[1]))
+        {
+            return null;
+        }
+
+        string sub = value[3..];
+        return IsRegionCode(sub) ? sub.ToUpperInvariant() : null;
     }
 
     /// <summary>Splits option values on commas, trims the entries and drops empty ones.</summary>
