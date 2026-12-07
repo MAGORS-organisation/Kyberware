@@ -71,7 +71,7 @@ public sealed class WatchPanelTests
     [Fact]
     public void The_tones_follow_the_spec()
     {
-        IReadOnlyList<PanelLine> lines = WatchPanel.Render(ExampleView(), new PanelSize(80, 17));
+        IReadOnlyList<PanelLine> lines = WatchPanel.Render(ExampleView(), new PanelSize(80, 17), ChartGlyphs.Full);
 
         Assert.Equal(new PanelSegment("╭─ ", PanelTone.Dim), lines[0].Segments[0]);
         Assert.Equal(new PanelSegment("Kyberware CLI 1.0.0-a1 · workspace Default", PanelTone.Bold), lines[0].Segments[1]);
@@ -97,7 +97,7 @@ public sealed class WatchPanelTests
         WatchView view = ExampleView();
         view = view with { Metrics = [.. view.Metrics.Select(metric => metric with { Stale = true })] };
 
-        IReadOnlyList<PanelLine> lines = WatchPanel.Render(view, new PanelSize(80, 17));
+        IReadOnlyList<PanelLine> lines = WatchPanel.Render(view, new PanelSize(80, 17), ChartGlyphs.Full);
 
         Assert.Contains(new PanelSegment("      184", PanelTone.Dim), lines[3].Segments);
         Assert.Contains(new PanelSegment("▁▂▃▄▅▆▇█", PanelTone.Dim), lines[3].Segments);
@@ -207,7 +207,7 @@ public sealed class WatchPanelTests
             Notice = new WatchNotice(false, "Waiting 30 seconds before trying again (the server's rate limit was reached).", null),
         };
 
-        IReadOnlyList<PanelLine> lines = WatchPanel.Render(view, new PanelSize(80, 17));
+        IReadOnlyList<PanelLine> lines = WatchPanel.Render(view, new PanelSize(80, 17), ChartGlyphs.Full);
 
         Assert.Equal(new PanelSegment("·", PanelTone.Dim), lines[^2].Segments[1]);
         Assert.StartsWith("│ · Waiting 30 seconds before trying again", lines[^2].Text, StringComparison.Ordinal);
@@ -260,7 +260,7 @@ public sealed class WatchPanelTests
         WatchView view = ExampleView();
         view = view with { Metrics = [.. view.Metrics.Select(metric => metric with { Samples = samples })] };
 
-        IReadOnlyList<PanelLine> lines = WatchPanel.Render(view, new PanelSize(width, 17));
+        IReadOnlyList<PanelLine> lines = WatchPanel.Render(view, new PanelSize(width, 17), ChartGlyphs.Full);
 
         PanelSegment sparkline = lines[3].Segments.Single(segment => segment.Tone == PanelTone.Clicks);
         Assert.Equal(cells, sparkline.Text.Length);
@@ -436,7 +436,7 @@ public sealed class WatchPanelTests
 
         foreach (WatchView view in views)
         {
-            IReadOnlyList<PanelLine> lines = WatchPanel.Render(view, new PanelSize(width, height));
+            IReadOnlyList<PanelLine> lines = WatchPanel.Render(view, new PanelSize(width, height), ChartGlyphs.Full);
             Assert.True(lines.Count <= height, "The panel has more lines than the terminal has rows.");
             Assert.All(lines, line => Assert.Equal(Math.Min(width - 1, WatchPanel.MaxBoxWidth), WatchPanel.Cells(line.Text)));
         }
@@ -496,7 +496,7 @@ public sealed class WatchPanelTests
     }
 
     private static string[] Render(WatchView view, int width, int height) =>
-        [.. WatchPanel.Render(view, new PanelSize(width, height)).Select(line => line.Text)];
+        [.. WatchPanel.Render(view, new PanelSize(width, height), ChartGlyphs.Full).Select(line => line.Text)];
 
     private static RowView KeysRow() =>
         new("Webhooks", [new PanelSegment("·", PanelTone.Dim), new PanelSegment(HealthChecks.KeysReadText, PanelTone.Plain)], IsText: true);

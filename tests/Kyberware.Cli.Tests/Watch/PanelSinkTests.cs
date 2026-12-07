@@ -249,7 +249,7 @@ public sealed class PanelSinkTests
         Dictionary<string, string?> variables = new(StringComparer.Ordinal) { ["TERM"] = "xterm-256color" };
         CliEnvironment environment = new(variables, OSPlatform.Linux, false, false, false, Path.GetTempPath());
         PanelScreen screen = PanelScreen.Create(writer, colors: false, environment);
-        return new PanelSink(screen, console, TimeZoneInfo.Utc, new FixedTimeProvider { Now = Now }, signals);
+        return new PanelSink(screen, console, TimeZoneInfo.Utc, new FixedTimeProvider { Now = Now }, signals, ChartGlyphs.Full);
     }
 
     private static WatchState Live()

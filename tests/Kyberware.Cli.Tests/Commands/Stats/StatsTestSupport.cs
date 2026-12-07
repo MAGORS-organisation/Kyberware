@@ -62,15 +62,17 @@ internal static class StatsTestSupport
     /// <param name="clicks">The clicks of the row.</param>
     /// <param name="largest">The clicks of the largest row shown.</param>
     /// <param name="total">The clicks of every row.</param>
+    /// <param name="glyphs">The characters of the bar; <see cref="ChartGlyphs.Full"/> when <see langword="null"/>.</param>
     /// <returns>The cell.</returns>
-    public static string Share(long clicks, long largest, long total) =>
-        StatsFormat.ShareCell((decimal)clicks / largest, StatsFormat.Share(clicks, total));
+    public static string Share(long clicks, long largest, long total, ChartGlyphs? glyphs = null) =>
+        StatsFormat.ShareCell((decimal)clicks / largest, StatsFormat.Share(clicks, total), glyphs ?? ChartGlyphs.Full);
 
     /// <summary>The sparkline of a count of buckets 1 to 30 of <see cref="StatsFixtures.DaySeries"/>.</summary>
     /// <param name="divisor">1 for clicks, 10 for installs, 100 for conversions.</param>
+    /// <param name="glyphs">The characters; <see cref="ChartGlyphs.Full"/> when <see langword="null"/>.</param>
     /// <returns>The sparkline.</returns>
-    public static string DaySparkline(long divisor) =>
-        UnicodeChart.Sparkline([.. Enumerable.Range(1, 30).Select(i => StatsFixtures.DayClicks(i) / divisor)], 30);
+    public static string DaySparkline(long divisor, ChartGlyphs? glyphs = null) =>
+        UnicodeChart.Sparkline([.. Enumerable.Range(1, 30).Select(i => StatsFixtures.DayClicks(i) / divisor)], 30, glyphs);
 
     /// <summary>
     /// Answers every <c>GET</c> of a path with the framework document of a status, over any answer set before (a

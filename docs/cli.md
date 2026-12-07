@@ -888,10 +888,13 @@ if (!$?) { throw "kyberware failed with exit code $LASTEXITCODE" }
 
 ## Troubleshooting
 
-1. **Boxes or question marks instead of `✓ ✗ ▁…█ ▏…▉` or the panel corners** in the classic Windows console
-   (conhost): use Windows Terminal, the default terminal on Windows 11, which falls back to other fonts. Every symbol
-   comes with text, so nothing is lost. In conhost a font such as Cascadia Mono shows the block characters, ✓ and the
-   panel corners, but not ✗.
+1. **Boxes or question marks instead of `✓ ✗` or the panel corners, or coarse charts,** in the classic Windows
+   console (conhost): its default font, Consolas, lacks `✓ ✗` and most block characters, and conhost takes a missing
+   character from another font on some lines only. There the CLI draws its charts with characters Consolas has:
+   sparklines of three heights (`_▄█`) and bars in halves of a cell (`█▌`). Windows Terminal, the default terminal on
+   Windows 11, shows every character and gets sparklines of eight heights and bars in eighths of a cell. Every symbol
+   comes with text, so nothing is lost. In conhost a font such as Cascadia Mono shows ✓ and the panel corners, but not
+   ✗; Lucida Console lacks the panel corners too.
 2. **The credential store does not work:** see the four cases in
    [Profiles and credentials](#profiles-and-credentials).
 3. **`Cannot reach …`:** check `--server` and run the command again with `--verbose`.

@@ -87,6 +87,7 @@ internal sealed partial class CliContext
             ? OutputFormat.Json
             : ValueOrDefault(parse, Options.Output) ?? OutputFormat.Table;
         Output = new OutputWriter(Stdout, Stderr, format, terminalCsv: !Environment.IsOutputRedirected);
+        Charts = ChartGlyphs.For(Environment);
         Config = new ConfigStore(Environment);
         Prompt = services.Prompts(Stdout);
 
@@ -107,6 +108,9 @@ internal sealed partial class CliContext
 
     /// <summary>The console over standard output.</summary>
     public IAnsiConsole Stdout { get; }
+
+    /// <summary>The characters the charts on standard output are drawn with (<see cref="ChartGlyphs.For"/>).</summary>
+    public ChartGlyphs Charts { get; }
 
     /// <summary>The console over standard error.</summary>
     public IAnsiConsole Stderr { get; }

@@ -39,10 +39,12 @@ internal static class FunnelColumns
     /// are relative to the largest count.
     /// </summary>
     /// <param name="funnel">The funnel.</param>
+    /// <param name="glyphs">The characters of the bars (<see cref="CliContext.Charts"/>).</param>
     /// <returns>The steps.</returns>
-    public static IReadOnlyList<FunnelStep> Steps(FunnelSummary funnel)
+    public static IReadOnlyList<FunnelStep> Steps(FunnelSummary funnel, ChartGlyphs glyphs)
     {
         ArgumentNullException.ThrowIfNull(funnel);
+        ArgumentNullException.ThrowIfNull(glyphs);
 
         long largest = Math.Max(Math.Max(funnel.Clicks, funnel.Installs), Math.Max(funnel.Attributed, funnel.Conversions));
         decimal? installRate = funnel.Clicks > 0 ? (decimal)funnel.Installs / funnel.Clicks : null;
@@ -50,16 +52,16 @@ internal static class FunnelColumns
         decimal? conversionRate = funnel.Clicks > 0 ? funnel.ConversionRate : null;
         return
         [
-            new("Clicks", funnel.Clicks, StatsFormat.RateCell(StatsFormat.Relative(funnel.Clicks, largest), null, string.Empty)),
-            new("Installs", funnel.Installs, StatsFormat.RateCell(StatsFormat.Relative(funnel.Installs, largest), installRate, "of clicks")),
+            new("Clicks", funnel.Clicks, StatsFormat.RateCell(StatsFormat.Relative(funnel.Clicks, largest), null, string.Empty, glyphs)),
+            new("Installs", funnel.Installs, StatsFormat.RateCell(StatsFormat.Relative(funnel.Installs, largest), installRate, "of clicks", glyphs)),
             new(
                 "Attributed",
                 funnel.Attributed,
-                StatsFormat.RateCell(StatsFormat.Relative(funnel.Attributed, largest), attributedRate, "of installs")),
+                StatsFormat.RateCell(StatsFormat.Relative(funnel.Attributed, largest), attributedRate, "of installs", glyphs)),
             new(
                 "Conversions",
                 funnel.Conversions,
-                StatsFormat.RateCell(StatsFormat.Relative(funnel.Conversions, largest), conversionRate, "of clicks")),
+                StatsFormat.RateCell(StatsFormat.Relative(funnel.Conversions, largest), conversionRate, "of clicks", glyphs)),
         ];
     }
 }

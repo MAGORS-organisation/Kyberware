@@ -1,6 +1,8 @@
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
+using Kyberware.Cli.Output;
 using Kyberware.Cli.Tests.Commands.Keys;
 using Kyberware.Cli.Tests.Stats;
 
@@ -28,6 +30,40 @@ public sealed class StatsSummaryCommandTests
         "! The comparison period counted no clicks: it started more than 30 days ago, and this server may keep no daily totals that far back.";
 
     private const string NothingCounted = "· Nothing was counted in this period. Try a longer one, for example --last 90d.";
+
+    [Fact]
+    public async Task In_the_classic_windows_console_the_charts_use_only_characters_of_its_font()
+    {
+        using CliHarness cli = StatsFixtures.Harness();
+        cli.Interactive = true;
+        cli.Platform = OSPlatform.Windows;
+        await cli.SeedSignedInAsync();
+        StatsFixtures.AnswerExampleSummary(cli);
+
+        int exit = await cli.RunAsync("stats", "summary");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Contains(StatsTestSupport.DaySparkline(1, ChartGlyphs.Basic), cli.Stdout, StringComparison.Ordinal);
+        Assert.Contains(StatsTestSupport.Share(14681, 17826, 52431, ChartGlyphs.Basic), cli.Stdout, StringComparison.Ordinal);
+        Assert.DoesNotMatch("[▁▂▃▅▆▇▏▎▍▋▊▉]", cli.Stdout);
+    }
+
+    [Fact]
+    public async Task In_windows_terminal_the_charts_keep_every_height()
+    {
+        using CliHarness cli = StatsFixtures.Harness();
+        cli.Interactive = true;
+        cli.Platform = OSPlatform.Windows;
+        cli.Variables[ChartGlyphs.WindowsTerminalVariable] = "0a1b2c3d";
+        await cli.SeedSignedInAsync();
+        StatsFixtures.AnswerExampleSummary(cli);
+
+        int exit = await cli.RunAsync("stats", "summary");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Contains(StatsTestSupport.DaySparkline(1), cli.Stdout, StringComparison.Ordinal);
+        Assert.Contains(StatsTestSupport.Share(14681, 17826, 52431), cli.Stdout, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task The_default_summary_is_the_example_of_the_spec()

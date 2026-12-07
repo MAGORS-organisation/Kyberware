@@ -1,3 +1,5 @@
+using Kyberware.Cli.Output;
+
 using Spectre.Console;
 
 namespace Kyberware.Cli.Watch;
@@ -29,6 +31,9 @@ internal sealed class PanelSink : IWatchSink
     /// <summary>The Ctrl+Z and <c>fg</c> signals.</summary>
     private readonly ITerminalSignals _signals;
 
+    /// <summary>The characters of the sparklines.</summary>
+    private readonly ChartGlyphs _glyphs;
+
     /// <summary>The registration of the signals while the screen is taken, or <see langword="null"/>.</summary>
     private IDisposable? _registration;
 
@@ -50,19 +55,28 @@ internal sealed class PanelSink : IWatchSink
     /// <param name="zone">The local time zone.</param>
     /// <param name="clock">The session's clock.</param>
     /// <param name="signals">The Ctrl+Z and <c>fg</c> signals.</param>
-    public PanelSink(PanelScreen screen, IAnsiConsole stdout, TimeZoneInfo zone, TimeProvider clock, ITerminalSignals signals)
+    /// <param name="glyphs">The characters of the sparklines (<see cref="Infrastructure.CliContext.Charts"/>).</param>
+    public PanelSink(
+        PanelScreen screen,
+        IAnsiConsole stdout,
+        TimeZoneInfo zone,
+        TimeProvider clock,
+        ITerminalSignals signals,
+        ChartGlyphs glyphs)
     {
         ArgumentNullException.ThrowIfNull(screen);
         ArgumentNullException.ThrowIfNull(stdout);
         ArgumentNullException.ThrowIfNull(zone);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(signals);
+        ArgumentNullException.ThrowIfNull(glyphs);
 
         _screen = screen;
         _stdout = stdout;
         _zone = zone;
         _clock = clock;
         _signals = signals;
+        _glyphs = glyphs;
     }
 
     /// <summary>Takes the screen, then registers Ctrl+Z and <c>fg</c>.</summary>
@@ -114,7 +128,7 @@ internal sealed class PanelSink : IWatchSink
         WatchView view = WatchViewBuilder.Build(state, settings, now, _zone);
         try
         {
-            _screen.Draw(WatchPanel.Render(view, size), size, full);
+            _screen.Draw(WatchPanel.Render(view, size, _glyphs), size, full);
         }
         catch (IOException ex)
         {

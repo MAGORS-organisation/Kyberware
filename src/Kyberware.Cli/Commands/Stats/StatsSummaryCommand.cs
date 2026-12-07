@@ -104,7 +104,7 @@ internal static class StatsSummaryCommand
                 string header = StatsCurve.Header(grain, curve.Count, StatsCurve.Available(series.Points, plan.Counted.From));
                 output.WriteSectionList(
                     StatsScope.Heading(null, plan, filter, FilterReach.Totals, zone),
-                    SummaryRows.Build(totals, before, curve),
+                    SummaryRows.Build(totals, before, curve, context.Charts),
                     SummaryColumns.Table(header));
                 break;
         }
@@ -119,7 +119,7 @@ internal static class StatsSummaryCommand
         {
             if (table)
             {
-                output.WriteSectionList("By channel", ChannelSection(channels.Rows), SummaryColumns.Channels());
+                output.WriteSectionList("By channel", ChannelSection(channels.Rows, context.Charts), SummaryColumns.Channels());
             }
 
             if (!channels.Complete)
@@ -299,8 +299,9 @@ internal static class StatsSummaryCommand
     /// bars are relative to the largest row shown, the shares to the clicks of every channel.
     /// </summary>
     /// <param name="rows">The channel rows, ranked; at least one.</param>
+    /// <param name="glyphs">The characters of the bars.</param>
     /// <returns>The rows to show.</returns>
-    private static List<ShareRow> ChannelSection(IReadOnlyList<BreakdownRow> rows)
+    private static List<ShareRow> ChannelSection(IReadOnlyList<BreakdownRow> rows, ChartGlyphs glyphs)
     {
         long total = rows.Sum(row => row.Clicks);
         int named = rows.Count > ChannelRows ? ChannelRows - 1 : rows.Count;
@@ -330,7 +331,7 @@ internal static class StatsSummaryCommand
             .. shown.Select(row => new ShareRow(
                 row.Label,
                 row.Clicks,
-                StatsFormat.ShareCell(StatsFormat.Relative(row.Clicks, largest), StatsFormat.Share(row.Clicks, total)),
+                StatsFormat.ShareCell(StatsFormat.Relative(row.Clicks, largest), StatsFormat.Share(row.Clicks, total), glyphs),
                 row.Installs,
                 row.Value)),
         ];

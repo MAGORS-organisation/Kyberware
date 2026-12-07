@@ -56,18 +56,20 @@ internal static class QualityColumns
     /// largest group and the shares of their total.
     /// </summary>
     /// <param name="quality">The attribution quality.</param>
+    /// <param name="glyphs">The characters of the bars (<see cref="CliContext.Charts"/>).</param>
     /// <returns>The groups.</returns>
-    public static IReadOnlyList<QualityGroup> GroupRows(AttributionQualityResponse quality)
+    public static IReadOnlyList<QualityGroup> GroupRows(AttributionQualityResponse quality, ChartGlyphs glyphs)
     {
         ArgumentNullException.ThrowIfNull(quality);
+        ArgumentNullException.ThrowIfNull(glyphs);
 
         long total = Total(quality);
         long largest = Math.Max(quality.Deterministic, Math.Max(quality.Probabilistic, quality.Unmatched));
         return
         [
-            Group("With certainty", quality.Deterministic, largest, total),
-            Group("Estimated", quality.Probabilistic, largest, total),
-            Group("Not matched", quality.Unmatched, largest, total),
+            Group("With certainty", quality.Deterministic, largest, total, glyphs),
+            Group("Estimated", quality.Probabilistic, largest, total, glyphs),
+            Group("Not matched", quality.Unmatched, largest, total, glyphs),
         ];
     }
 
@@ -94,7 +96,8 @@ internal static class QualityColumns
     /// <param name="installs">Its installs.</param>
     /// <param name="largest">The installs of the largest group.</param>
     /// <param name="total">The installs of every group.</param>
+    /// <param name="glyphs">The characters of the bar.</param>
     /// <returns>The group.</returns>
-    private static QualityGroup Group(string match, long installs, long largest, long total) =>
-        new(match, installs, StatsFormat.ShareCell(StatsFormat.Relative(installs, largest), StatsFormat.Share(installs, total)));
+    private static QualityGroup Group(string match, long installs, long largest, long total, ChartGlyphs glyphs) =>
+        new(match, installs, StatsFormat.ShareCell(StatsFormat.Relative(installs, largest), StatsFormat.Share(installs, total), glyphs));
 }

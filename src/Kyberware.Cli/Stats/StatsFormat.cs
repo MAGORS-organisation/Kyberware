@@ -26,9 +26,10 @@ internal static class StatsFormat
     /// </summary>
     /// <param name="barShare">The length of the bar, from 0 to 1: relative to the largest row.</param>
     /// <param name="share">The share shown as a percentage: relative to the total.</param>
+    /// <param name="glyphs">The characters of the bar (<see cref="CliContext.Charts"/>).</param>
     /// <returns>The cell.</returns>
-    public static string ShareCell(decimal barShare, decimal share) =>
-        UnicodeChart.Bar(barShare, BarWidth).PadRight(BarWidth) + " " + DisplayFormat.Percent(share).PadLeft(PercentWidth);
+    public static string ShareCell(decimal barShare, decimal share, ChartGlyphs glyphs) =>
+        UnicodeChart.Bar(barShare, BarWidth, glyphs).PadRight(BarWidth) + " " + DisplayFormat.Percent(share).PadLeft(PercentWidth);
 
     /// <summary>
     /// A rate cell of the funnel: a bar of <see cref="BarWidth"/> cells padded to its full width and, when there is
@@ -37,12 +38,13 @@ internal static class StatsFormat
     /// <param name="barShare">The length of the bar, from 0 to 1.</param>
     /// <param name="rate">The fraction shown, or <see langword="null"/> for the bar alone.</param>
     /// <param name="basis">What the rate is a share of, for example <c>of clicks</c>.</param>
+    /// <param name="glyphs">The characters of the bar (<see cref="CliContext.Charts"/>).</param>
     /// <returns>The cell; trailing spaces are left to the table to drop.</returns>
-    public static string RateCell(decimal barShare, decimal? rate, string basis)
+    public static string RateCell(decimal barShare, decimal? rate, string basis, ChartGlyphs glyphs)
     {
         ArgumentNullException.ThrowIfNull(basis);
 
-        string bar = UnicodeChart.Bar(barShare, BarWidth).PadRight(BarWidth);
+        string bar = UnicodeChart.Bar(barShare, BarWidth, glyphs).PadRight(BarWidth);
         return rate is decimal fraction ? bar + "  " + DisplayFormat.Percent(fraction).PadLeft(RateWidth) + " " + basis : bar;
     }
 

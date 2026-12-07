@@ -124,7 +124,7 @@ internal static class WatchCommand
             ? new StreamWriter(context.OpenStandardOutput(), FeedEncoding)
             : null;
         IWatchSink sink = screen is not null
-            ? new PanelSink(screen, context.Stdout, context.LocalTimeZone, context.Clock, new PosixTerminalSignals())
+            ? new PanelSink(screen, context.Stdout, context.LocalTimeZone, context.Clock, new PosixTerminalSignals(), context.Charts)
             : new FeedSink(
                 new WatchFeed(
                     redirectedFeed ?? context.Stdout.Profile.Out.Writer,

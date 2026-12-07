@@ -79,10 +79,12 @@ internal static class WatchPanel
     /// <summary>Lays out the panel.</summary>
     /// <param name="view">What the panel shows.</param>
     /// <param name="size">The terminal size.</param>
+    /// <param name="glyphs">The characters of the sparklines (<see cref="Infrastructure.CliContext.Charts"/>).</param>
     /// <returns>The lines from the top; never more than <paramref name="size"/> allows.</returns>
-    public static IReadOnlyList<PanelLine> Render(WatchView view, PanelSize size)
+    public static IReadOnlyList<PanelLine> Render(WatchView view, PanelSize size, ChartGlyphs glyphs)
     {
         ArgumentNullException.ThrowIfNull(view);
+        ArgumentNullException.ThrowIfNull(glyphs);
 
         if (size.Width < MinWidth || size.Height < MinHeight)
         {
@@ -109,7 +111,7 @@ internal static class WatchPanel
         int sparkline = Math.Min(MaxSparkline, content - LabelWidth - ValueWidth - SparklineGap);
         foreach (MetricView metric in view.Metrics)
         {
-            lines.Add(Content(Metric(metric, sparkline), content));
+            lines.Add(Content(Metric(metric, sparkline, glyphs), content));
         }
 
         lines.Add(Content([], content));
@@ -318,8 +320,9 @@ internal static class WatchPanel
     /// <summary>A number line: the label, the number right-aligned, and the sparkline when there is room for it.</summary>
     /// <param name="metric">The number.</param>
     /// <param name="sparkline">The width of the sparkline.</param>
+    /// <param name="glyphs">The characters of the sparkline.</param>
     /// <returns>The segments.</returns>
-    private static List<PanelSegment> Metric(MetricView metric, int sparkline)
+    private static List<PanelSegment> Metric(MetricView metric, int sparkline, ChartGlyphs glyphs)
     {
         bool absent = string.Equals(metric.Value, OutputWriter.AbsentValue, StringComparison.Ordinal);
         List<PanelSegment> segments =
@@ -331,7 +334,7 @@ internal static class WatchPanel
         {
             segments.Add(new PanelSegment(new string(' ', SparklineGap), PanelTone.Plain));
             segments.Add(new PanelSegment(
-                UnicodeChart.Sparkline(metric.Samples, sparkline),
+                UnicodeChart.Sparkline(metric.Samples, sparkline, glyphs),
                 metric.Stale ? PanelTone.Dim : metric.SparklineTone));
         }
 

@@ -79,6 +79,9 @@ internal sealed class CliHarness : IDisposable
     /// <summary>Whether standard input and output count as a terminal (colors stay off unless <see cref="NoColor"/> is cleared).</summary>
     public bool Interactive { get; set; }
 
+    /// <summary>With <see cref="Interactive"/>: the operating system the runs report; a neutral test platform by default.</summary>
+    public OSPlatform Platform { get; set; } = OSPlatform.Create("TEST");
+
     /// <summary>
     /// With <see cref="Interactive"/>: whether standard input counts as redirected while standard output
     /// and standard error stay terminals, as for <c>kyberware watch &lt; file</c>. Without
@@ -624,7 +627,7 @@ internal sealed class CliHarness : IDisposable
         }
         return new CliEnvironment(
             all,
-            OSPlatform.Create("TEST"),
+            Platform,
             isInputRedirected: InputRedirected,
             isOutputRedirected: false,
             isErrorRedirected: false,

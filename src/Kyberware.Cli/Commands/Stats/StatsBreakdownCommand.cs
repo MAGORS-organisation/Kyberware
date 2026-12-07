@@ -149,7 +149,7 @@ internal static class StatsBreakdownCommand
         if (table)
         {
             bool withValue = shown.Any(row => row.Value is not null);
-            output.WriteSectionList(heading, TableRows(shown, labels, clicks), BreakdownColumns.Table(dimension, withValue));
+            output.WriteSectionList(heading, TableRows(shown, labels, clicks, context.Charts), BreakdownColumns.Table(dimension, withValue));
         }
 
         WriteNotices(output, dimension, plan, filter, breakdown, shown.Count, clicks);
@@ -243,8 +243,9 @@ internal static class StatsBreakdownCommand
     /// <param name="shown">The rows shown, ranked; at least one.</param>
     /// <param name="labels">The labels.</param>
     /// <param name="clicks">The clicks of every row, the base of the shares.</param>
+    /// <param name="glyphs">The characters of the bars.</param>
     /// <returns>The rows.</returns>
-    private static List<ShareRow> TableRows(IReadOnlyList<BreakdownRow> shown, BreakdownLabels labels, long clicks)
+    private static List<ShareRow> TableRows(IReadOnlyList<BreakdownRow> shown, BreakdownLabels labels, long clicks, ChartGlyphs glyphs)
     {
         long largest = shown.Max(row => row.Clicks);
         return
@@ -252,7 +253,7 @@ internal static class StatsBreakdownCommand
             .. shown.Select(row => new ShareRow(
                 TerminalText.Reveal(labels.Of(row.Key)),
                 row.Clicks,
-                StatsFormat.ShareCell(StatsFormat.Relative(row.Clicks, largest), StatsFormat.Share(row.Clicks, clicks)),
+                StatsFormat.ShareCell(StatsFormat.Relative(row.Clicks, largest), StatsFormat.Share(row.Clicks, clicks), glyphs),
                 row.Installs,
                 row.Value)),
         ];

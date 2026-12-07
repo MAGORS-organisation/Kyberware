@@ -81,7 +81,7 @@ internal static class StatsFunnelCommand
                 StatsScope.WriteHeading(output, profile.Server, workspace);
                 output.WriteSectionList(
                     StatsScope.Heading(null, plan, filter, FilterReach.Totals, zone),
-                    FunnelColumns.Steps(funnel),
+                    FunnelColumns.Steps(funnel, context.Charts),
                     FunnelColumns.Table());
                 break;
         }

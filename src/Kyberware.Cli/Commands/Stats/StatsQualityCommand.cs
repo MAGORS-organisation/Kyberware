@@ -113,7 +113,7 @@ internal static class StatsQualityCommand
             return ExitCodes.Success;
         }
 
-        output.WriteSectionList(heading, QualityColumns.GroupRows(quality), QualityColumns.Groups());
+        output.WriteSectionList(heading, QualityColumns.GroupRows(quality, context.Charts), QualityColumns.Groups());
         if (quality.Probabilistic > 0)
         {
             output.Info(StatsNotices.EstimatedConfidence(quality.AverageProbabilisticConfidence));

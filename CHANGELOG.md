@@ -5,6 +5,15 @@ All notable changes to Kyberware are listed here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Alpha releases (`-aN`), their trial
 builds (`-aN-M`) and release candidates (`-rc.N`) may still change the API and the configuration.
 
+## [Unreleased]
+
+### Changed
+
+- In the classic Windows console (conhost) the CLI draws its charts only with characters that the
+  console's default font, Consolas, has: sparklines of three heights and bars in halves of a cell.
+  The font lacks the other block characters, which showed as boxes. Windows Terminal and other
+  terminals keep sparklines of eight heights and bars in eighths of a cell.
+
 ## [1.0.0-a1-1] - 2026-12-07
 
 A trial build of the first alpha. Kyberware is now operated from the terminal, and English is its
@@ -108,5 +117,6 @@ The first public alpha.
   - A backend that relays SDK calls from one address shares one budget across all its users. Such a
     setup has to raise or switch off these limits.
 
+[Unreleased]: https://github.com/MAGORS-organisation/Kyberware/compare/v1.0.0-a1-1...HEAD
 [1.0.0-a1-1]: https://github.com/MAGORS-organisation/Kyberware/releases/tag/v1.0.0-a1-1
 [1.0.0-a1]: https://github.com/MAGORS-organisation/Kyberware/releases/tag/v1.0.0-a1

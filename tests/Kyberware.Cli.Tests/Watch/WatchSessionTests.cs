@@ -675,7 +675,8 @@ public sealed class WatchSessionTests
             console,
             TimeZoneInfo.Utc,
             rig.Time,
-            new ManualTerminalSignals());
+            new ManualTerminalSignals(),
+            ChartGlyphs.Full);
         rig.AnswerStream(KeepOpen);
         rig.Time.At(TimeSpan.FromSeconds(10), () => console.Profile.Width = 100);
 

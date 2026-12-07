@@ -77,4 +77,43 @@ public sealed class UnicodeChartTests
     [Fact]
     public void A_negative_bar_width_is_a_programming_error() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => UnicodeChart.Bar(0.5m, -1));
+
+    [Fact]
+    public void The_full_characters_are_the_default()
+    {
+        Assert.Equal(UnicodeChart.Sparkline([0, 3, 7], 3, ChartGlyphs.Full), UnicodeChart.Sparkline([0, 3, 7], 3));
+        Assert.Equal(UnicodeChart.Bar(0.34m, 20, ChartGlyphs.Full), UnicodeChart.Bar(0.34m, 20));
+    }
+
+    [Fact]
+    public void A_basic_sparkline_has_three_heights_on_a_straight_line()
+    {
+        // v * 2 / 7, rounded: 0, 0.29, 0.57, 0.86, 1.14, 1.43, 1.71, 2
+        Assert.Equal("__▄▄▄▄██", UnicodeChart.Sparkline([0, 1, 2, 3, 4, 5, 6, 7], 8, ChartGlyphs.Basic));
+        Assert.Equal("___", UnicodeChart.Sparkline([0, 0, 0], 3, ChartGlyphs.Basic));
+        Assert.Equal("▄▄", UnicodeChart.Sparkline([42, 42], 2, ChartGlyphs.Basic));
+    }
+
+    [Theory]
+    [InlineData("1", 20, "████████████████████")]
+    [InlineData("0.5", 3, "█▌")]
+    [InlineData("0.34", 20, "███████")]
+    [InlineData("0.33", 20, "██████▌")]
+    [InlineData("0.125", 2, "▌")]
+    [InlineData("0.1", 2, "")]
+    [InlineData("0.375", 2, "█")]
+    public void A_basic_bar_is_full_blocks_and_at_most_one_half_block(string share, int width, string expected) =>
+        Assert.Equal(
+            expected,
+            UnicodeChart.Bar(decimal.Parse(share, System.Globalization.CultureInfo.InvariantCulture), width, ChartGlyphs.Basic));
+
+    [Fact]
+    public void The_basic_characters_are_all_in_consolas()
+    {
+        // The block characters Consolas has (checked in its character map): the lower half, the full block and the
+        // left half; the underscore is ASCII.
+        const string InConsolas = "_▄█▌";
+        string basic = ChartGlyphs.Basic.Ticks + ChartGlyphs.Basic.Steady + ChartGlyphs.Basic.Partials;
+        Assert.All(basic, character => Assert.Contains(character, InConsolas));
+    }
 }
