@@ -11,8 +11,11 @@ namespace Kyberware.Cli.Tests.Completion;
 /// <param name="Stderr">Everything written to standard error.</param>
 internal sealed record ShellRun(int ExitCode, string Stdout, string Stderr)
 {
-    /// <summary>The longest one process may run.</summary>
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    /// <summary>
+    /// The longest one process may run: a guard against a shell that hangs, with room for a cold start of Windows
+    /// PowerShell and its several completions through the apphost on a slow runner.
+    /// </summary>
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
     /// <summary>Standard output as lines, without carriage returns and without the empty piece after the last line.</summary>
     public string[] Lines

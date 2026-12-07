@@ -14,8 +14,9 @@ namespace Kyberware.Cli.Tests.Completion;
 /// fixture profiles from <c>KYBERWARE_CONFIG_DIR</c>. Each test is skipped when its shell is missing. bash, zsh and fish
 /// run on Linux and macOS only: Git Bash on Windows needs path conversion for <c>PATH</c> and the apphost, and the
 /// script was checked there by hand. Expected subcommands and descriptions are read from the real tree, never written
-/// as literals.
+/// as literals. The tests run on their own (<see cref="ShellSmokeRunsAlone"/>).
 /// </summary>
+[Collection(ShellSmokeRunsAlone.Name)]
 public sealed class ShellSmokeTests
 {
     /// <summary>The variable that names the file the stub program appends its arguments to.</summary>

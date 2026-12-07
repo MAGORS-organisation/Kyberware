@@ -732,10 +732,18 @@ jobs:
   release:
     name: GitHub release
     needs: [version, ci, sbom, cli, cli-smoke, images, helm, gates, loadtest, promote]
-    # promote is skipped for a pre-release tag (and only a pre-release tag gets past a failed k6
-    # gate); neither must skip the release. A failure anywhere
-    # (a job skipped because its own need failed leaves that failure in the list) still blocks it.
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    # Every need must succeed, except promote: it is skipped for a pre-release tag (and only a
+    # pre-release tag gets past a failed k6 gate), and neither must skip the release. Looking for
+    # 'failure' or 'cancelled' in needs.*.result is not enough: a matrix job whose legs never got a
+    # runner put neither into the list, while helm after it was skipped.
+    if: >-
+      ${{ !cancelled()
+      && needs.version.result == 'success' && needs.ci.result == 'success'
+      && needs.sbom.result == 'success' && needs.cli.result == 'success'
+      && needs.cli-smoke.result == 'success' && needs.images.result == 'success'
+      && needs.helm.result == 'success' && needs.gates.result == 'success'
+      && needs.loadtest.result == 'success'
+      && (needs.promote.result == 'success' || needs.promote.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
