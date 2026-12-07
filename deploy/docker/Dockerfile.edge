@@ -55,7 +55,7 @@ COPY src/Kyberware.Edge/Kyberware.Edge.csproj src/Kyberware.Edge/packages.lock.j
 RUN dotnet restore src/Kyberware.Edge/Kyberware.Edge.csproj -a "$TARGETARCH"
 
 COPY src/ src/
-# The release passes the tag (1.0.0-a1) so the binaries report the version the image is labelled
+# The release passes the tag (1.0.0-a1-1) so the binaries report the version the image is labelled
 # with. A source build passes nothing and keeps VersionPrefix from Directory.Build.props. Declared
 # after the restore so that a new version does not invalidate the package layer.
 ARG VERSION
@@ -66,7 +66,7 @@ RUN dotnet publish src/Kyberware.Edge/Kyberware.Edge.csproj \
 
 # ---- runtime-chiseled (opt-in: --target runtime-chiseled) ----------------------------------------
 FROM ${CHISELED_IMAGE} AS runtime-chiseled
-ARG VERSION=1.0.0-a1
+ARG VERSION=1.0.0-a1-1
 ARG VCS_REF=unknown
 ARG BUILD_DATE=unknown
 LABEL org.opencontainers.image.title="kyberware-edge" \
@@ -92,7 +92,7 @@ ENTRYPOINT ["dotnet", "Kyberware.Edge.dll"]
 
 # ---- runtime (default) ---------------------------------------------------------------------------
 FROM ${RUNTIME_IMAGE} AS runtime
-ARG VERSION=1.0.0-a1
+ARG VERSION=1.0.0-a1-1
 ARG VCS_REF=unknown
 ARG BUILD_DATE=unknown
 LABEL org.opencontainers.image.title="kyberware-edge" \

@@ -277,10 +277,10 @@ public sealed class TenantsAndApiKeysHttpTests(KyberwareInfrastructureFixture in
     {
         // The test above revokes a key that was never presented, so the credential cache was never
         // asked about it. This one takes the path a leaked key really takes — used, then revoked,
-        // then used again — with Kyberware:Identity:CredentialCacheSeconds at 0, which is the setting an
-        // operator who needs revocation to bite at once has to choose. Left at its default of 60,
-        // the same sequence answers 200 until the entry expires; that window is the documented
-        // cost of not verifying a credential on every request.
+        // then used again — with Kyberware:Identity:CredentialCacheSeconds at 0, so the answer does not
+        // depend on the cache at all. Caching does not open a window either: the revocation drops the
+        // key's cached verifications at once, on this replica and, through Valkey pub/sub, on every
+        // other one (CredentialCacheTests.InvalidateKeyTenantAndApp_RemoveMatchingEntriesImmediately).
         Fixture fixture = await SeedAsync(
             "keys-revoked-live",
             asOperator: false,

@@ -13,9 +13,6 @@ public sealed record CreateDomainRequest
     /// <summary>Consent mode override for this domain. It may only tighten the tenant setting.</summary>
     public string? ConsentModeOverride { get; init; }
 
-    /// <summary>Default language for the interstitial page on this domain.</summary>
-    public string? DefaultLanguage { get; init; }
-
     /// <summary>Default Open Graph metadata used when a link supplies none.</summary>
     public OgMeta? DefaultOg { get; init; }
 }

@@ -139,7 +139,7 @@ Generated\ Files/
 *.code-workspace
 
 ## ---------------------------------------------------------------------------
-## Node / npm / frontend (sdk/web, src/Kyberware.Admin.Web)
+## Node / npm / frontend (sdk/web)
 ## ---------------------------------------------------------------------------
 node_modules/
 .pnp
@@ -279,9 +279,6 @@ $RECYCLE.BIN/
 .directory
 .Trash-*
 .nfs*
-
-# Admin SPA build output copied by the CopyAdminSpa MSBuild target (src/Kyberware.Admin.Web/dist -> here)
-src/Kyberware.Control/wwwroot/admin/
 
 # Mobile SDK build output
 sdk/android/.gradle/

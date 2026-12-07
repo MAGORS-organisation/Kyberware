@@ -3,7 +3,7 @@
 Ingress — mirrors deploy/Caddyfile on ingress.host:
   /.well-known/jwks.json                       → control (public signing keys)
   /.well-known/*                               → edge    (apple-app-site-association, assetlinks.json)
-  ingress.controlPaths (/api /v1 /admin /scalar /openapi) → control
+  ingress.controlPaths (/api /v1 /scalar /openapi) → control
   everything else, i.e. /{slug}, /{slug}/qr    → edge
 
 !!! /.well-known MUST NEVER BE REDIRECTED !!!

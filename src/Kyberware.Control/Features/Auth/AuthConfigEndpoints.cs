@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 namespace Kyberware.Control.Features.Auth;
 
 /// <summary>
-/// Public authentication and OIDC discovery endpoints for the administration console.
+/// Public authentication and OIDC discovery endpoints for sign-in clients such as the Kyberware CLI.
 /// </summary>
 public static class AuthConfigEndpoints
 {
@@ -34,7 +34,7 @@ public static class AuthConfigEndpoints
         })
         .AllowAnonymous()
         .WithName("GetAuthConfig")
-        .WithSummary("Reads public authentication and OIDC configuration for the administration console.")
+        .WithSummary("Reads public authentication and OIDC configuration for sign-in clients such as the Kyberware CLI.")
         .WithTags("Auth")
         .Produces<AuthConfigResponse>()
         .ProducesProblem(StatusCodes.Status500InternalServerError);

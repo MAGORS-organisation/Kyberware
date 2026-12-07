@@ -138,14 +138,13 @@ Write-Host ""
 Write-Host "Endpoints for Local Development (docker-compose.yml + docker-compose.dev.yml):" -ForegroundColor White
 Write-Host "  * Edge (Data Plane, Redirects, QR): http://localhost:8080" -ForegroundColor Gray
 Write-Host "  * Control API & OpenAPI (Scalar):   http://localhost:8081/scalar/v1" -ForegroundColor Gray
-Write-Host "  * Administration SPA:               http://localhost:8081/admin/" -ForegroundColor Gray
 Write-Host "  * Edge Health Check:                http://localhost:8080/healthz" -ForegroundColor Gray
 Write-Host "  * Control Health Check:             http://localhost:8081/healthz" -ForegroundColor Gray
 Write-Host ""
 Write-Host "First sign-in:" -ForegroundColor Yellow
 Write-Host "  On an empty database kyberware-control creates the tenant 'default' with the owner key stored in" -ForegroundColor Gray
-Write-Host "  deploy\.env as KYBERWARE_BOOTSTRAP_INITIAL_API_KEY. Sign in at http://localhost:8081/admin/ with it," -ForegroundColor Gray
-Write-Host "  create a named owner key on the API keys page and revoke 'root-bootstrap'." -ForegroundColor Gray
+Write-Host "  deploy\.env as KYBERWARE_BOOTSTRAP_INITIAL_API_KEY. Sign in with 'kyberware login --server http://localhost:8081'," -ForegroundColor Gray
+Write-Host "  create a named owner key with 'kyberware keys create' and revoke 'root-bootstrap' with 'kyberware keys revoke'." -ForegroundColor Gray
 Write-Host ""
 
 if ($CheckOnly) {

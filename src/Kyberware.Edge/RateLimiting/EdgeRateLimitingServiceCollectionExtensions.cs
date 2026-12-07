@@ -188,46 +188,13 @@ public static class EdgeRateLimitingServiceCollectionExtensions
             isBot: false);
 
         IResult result = PrefersHtml(context.Request)
-            ? InterstitialResults.TooManyRequests(AcceptedLanguage(context.Request), domain: null, retryAfter)
+            ? InterstitialResults.TooManyRequests(domain: null, retryAfter)
             : Results.Problem(
                 title: "Too many requests.",
                 statusCode: StatusCodes.Status429TooManyRequests,
                 type: ProblemCodes.RateLimited);
 
         return new ValueTask(result.ExecuteAsync(context));
-    }
-
-    /// <summary>
-    /// The primary language subtag of <c>Accept-Language</c>, so the 429 page is in the visitor's
-    /// language even though no client classification has happened at this point in the pipeline.
-    /// </summary>
-    private static string? AcceptedLanguage(HttpRequest request)
-    {
-        string? header = request.Headers.AcceptLanguage.Count == 0 ? null : request.Headers.AcceptLanguage[0];
-
-        if (string.IsNullOrEmpty(header))
-        {
-            return null;
-        }
-
-        ReadOnlySpan<char> span = header.AsSpan();
-        int end = span.IndexOfAny(',', ';');
-
-        if (end >= 0)
-        {
-            span = span[..end];
-        }
-
-        span = span.Trim();
-
-        int dash = span.IndexOf('-');
-
-        if (dash >= 0)
-        {
-            span = span[..dash];
-        }
-
-        return span.Length is > 0 and <= 8 ? span.ToString() : null;
     }
 
     private static bool PrefersHtml(HttpRequest request)

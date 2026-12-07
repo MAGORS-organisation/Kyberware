@@ -19,7 +19,7 @@ namespace Kyberware.Edge.Rendering;
 /// <para>
 /// The encoder is <see cref="HtmlEncoder.Default"/>, which escapes the five markup characters and
 /// everything outside the basic Latin range. That is stricter than necessary for a UTF-8 document and
-/// costs a few bytes on Slovak copy, and it is worth it: an encoder that emits raw non-ASCII has to be
+/// costs a few bytes whenever a link title or destination carries non-ASCII text, and it is worth it: an encoder that emits raw non-ASCII has to be
 /// trusted to normalise correctly against every parser quirk, and this one does not have to be.
 /// </para>
 /// </remarks>

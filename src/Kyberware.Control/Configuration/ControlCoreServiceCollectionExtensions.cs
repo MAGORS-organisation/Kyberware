@@ -116,14 +116,9 @@ public static class ControlCoreServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
 
-        // Two CORS postures, never one for everything. The SDK routes (/v1) are called from customers'
-        // web pages with a publishable key in a header and no cookie, so any origin may call them. The
-        // administration API answers cross-origin only to origins the operator listed; with the list
-        // empty there is no default policy and the browser's same-origin rule stays in force.
-        string[] adminOrigins = configuration
-            .GetSection(KyberwareControlOptions.SectionName + ":" + nameof(KyberwareControlOptions.AdminCorsOrigins))
-            .Get<string[]>() ?? [];
-
+        // The SDK routes (/v1) are called from customers' web pages with a publishable key in a header
+        // and no cookie, so any origin may call them. Nothing else answers cross-origin: there is no
+        // default policy, so the browser's same-origin rule stays in force for the administration API.
         services.AddCors(options =>
         {
             options.AddPolicy(SdkCorsPolicy, policy => policy
@@ -131,19 +126,6 @@ public static class ControlCoreServiceCollectionExtensions
                 .WithHeaders("Authorization", "Content-Type", "X-Kyberware-Sdk-Key", "traceparent", "tracestate")
                 .WithMethods("GET", "POST")
                 .SetPreflightMaxAge(TimeSpan.FromHours(1)));
-
-            string[] origins = adminOrigins
-                .Where(o => !string.IsNullOrWhiteSpace(o))
-                .Select(o => o.Trim().TrimEnd('/'))
-                .ToArray();
-
-            if (origins.Length > 0)
-            {
-                options.AddDefaultPolicy(policy => policy
-                    .WithOrigins(origins)
-                    .AllowAnyHeader()
-                    .AllowAnyMethod());
-            }
         });
 
         AddWireFormat(services);

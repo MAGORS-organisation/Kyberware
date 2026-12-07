@@ -65,11 +65,11 @@ export {
   requiresUserTapForAppLink,
 } from './platform.js';
 export type { PlatformHints } from './platform.js';
-export { BANNER_STRINGS, resolveLanguage } from './smart-banner.js';
+export { BANNER_STRINGS } from './smart-banner.js';
 export { generateInstallId } from './install-id.js';
 
 /** SDK version. Kept equal to `package.json` by a test. */
-export const VERSION = '1.0.0-a1';
+export const VERSION = '1.0.0-a1-1';
 
 const RESOLVE_CACHE_KEY = 'resolve';
 const PLATFORMS: readonly DevicePlatform[] = ['ios', 'android', 'desktop', 'other'];
@@ -296,7 +296,6 @@ export function createKyberware(config: KyberwareConfig): KyberwareClient {
     banner = createSmartBanner(options, {
       store,
       platform: platformInfo,
-      language: config.language ?? 'auto',
       logger: logger.child('banner'),
     });
     return banner;

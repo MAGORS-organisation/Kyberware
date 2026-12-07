@@ -170,8 +170,8 @@ public sealed class ControlBootstrapService : IHostedService
         console.WriteLine(ConsoleMarker + " — shown once, store it now");
         console.WriteLine("  tenant: " + tenantSlug + " (" + tenantId.ToString() + ")");
         console.WriteLine("  key:    " + token);
-        console.WriteLine("  Sign in to the admin console with this key, create a named owner key for");
-        console.WriteLine("  everyday use, then revoke this one (API keys page).");
+        console.WriteLine("  Sign in with `kyberware login`, create a named owner key for everyday use");
+        console.WriteLine("  with `kyberware keys create`, then revoke this one with `kyberware keys revoke`.");
         console.WriteLine(rule);
         console.Flush();
     }

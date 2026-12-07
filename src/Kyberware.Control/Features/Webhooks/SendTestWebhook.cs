@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 
 using Kyberware.Control.Features.Shared;
+using Kyberware.Domain.Contracts;
 using Kyberware.Domain.Entities;
 
 using Microsoft.AspNetCore.Http;

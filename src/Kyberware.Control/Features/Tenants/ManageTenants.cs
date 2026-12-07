@@ -3,6 +3,7 @@ using Kyberware.Control.Features.Domains;
 using Kyberware.Control.Features.Shared;
 using Kyberware.Control.Identity;
 using Kyberware.Control.Infrastructure;
+using Kyberware.Domain.Contracts;
 using Microsoft.Extensions.Options;
 
 namespace Kyberware.Control.Features.Tenants;

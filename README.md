@@ -9,7 +9,7 @@ It is meant for teams that want to own this infrastructure and their users' data
 that relied on Firebase Dynamic Links, which Google shut down in August 2025, or that do not want a
 commercial attribution vendor in the path of every click.
 
-> **Status: alpha (`1.0.0-a1`).** An early preview. CI builds it, runs its test suites and a Compose
+> **Status: alpha (`1.0.0-a1-1`).** An early preview. CI builds it, runs its test suites and a Compose
 > smoke test against the released images, but the API, the configuration and the behaviour may still
 > change. The first release candidate will be `1.0.0-rc.1`. Read [Known limitations](#known-limitations)
 > before you deploy it.
@@ -22,10 +22,11 @@ is missing. After the install the app should still know which link brought the u
 user lands where the link promised and the campaign gets the credit. Kyberware does this on your own
 domain, and every click and install stays in your own database.
 
-1. **You create a link** in the admin console or through the API: a slug on your domain, the web
+1. **You create a link** with the `kyberware` CLI or through the API: a slug on your domain, the web
    target, the path inside the app, UTM parameters, an Open Graph preview, a validity window and
    routing rules (platform, country, language, channel, time window, A/B split). The store fallback is
-   a rule too: the console turns the store URLs you enter for iOS and Android into app-or-store rules.
+   a rule too: `kyberware links create <url> --app <app>` turns the store URLs of a registered app into
+   app-or-store rules.
    Links can also come from a template or a bulk import.
 2. **Someone opens it.** On a phone with the app installed, the operating system usually opens the
    app directly through Universal Links or App Links, and the SDK reports the open. Otherwise the edge
@@ -40,8 +41,8 @@ domain, and every click and install stays in your own database.
    enters in the app, or a login hint the web SDK recorded. An optional probabilistic match on device
    signals is reported with its confidence. Matching runs only when the tenant is in consent mode
    `full` and the user gave attribution consent (see [Privacy](#privacy)).
-4. **You see the result.** Clicks, installs, conversions and attribution quality appear in the
-   console's analytics, the analytics API exports them as CSV or Parquet, and signed webhooks (such as
+4. **You see the result.** Clicks, installs, conversions and attribution quality appear in
+   `kyberware stats` and `kyberware watch`, the analytics API exports them as CSV or Parquet, and signed webhooks (such as
    `attribution.created`) tell your own backend about each attribution.
 
 ## What it does
@@ -69,10 +70,13 @@ domain, and every click and install stays in your own database.
   reads them from ClickHouse instead: the control plane writes SDK events there, and you copy the
   clicks over yourself (see [Known limitations](#known-limitations)).
 - **Operations.**
-  - Multi-tenancy, API keys with roles and scopes (stored as Argon2id hashes), OIDC sign-in for
-    the console, and SDK keys that can only call the ingestion routes.
+  - Multi-tenancy (the CLI calls a tenant a *workspace*), API keys with roles and scopes (stored as
+    Argon2id hashes), OIDC sign-in for the CLI, and SDK keys that can only call the ingestion routes.
   - Signed webhooks, a public abuse-report form, tenant data export and per-install erasure.
-- **Admin console** at `/admin/` (English and Slovak).
+- **Command-line interface** `kyberware` for Windows, Linux and macOS: links, routing rules, domains,
+  apps, analytics and administration over the REST API ([`docs/cli.md`](docs/cli.md)). English is the
+  only supported language. Releases publish it as a self-contained program for Windows, Linux and macOS
+  (x64 and Arm64) with SHA-256 checksums and Sigstore bundles.
 - **SDKs** for the web ([`sdk/web`](sdk/web)), Android ([`sdk/android`](sdk/android)) and iOS
   ([`sdk/ios`](sdk/ios)), MIT-licensed so that they can ship inside closed-source apps.
 
@@ -84,7 +88,7 @@ domain, and every click and install stays in your own database.
                      Caddy (TLS, HTTP/1.1, 2 and 3)
                    ┌────────────────┴─────────────────────┐
          kyberware-edge ×N                        kyberware-control
-         links, redirects, interstitials,         management API, admin console,
+         links, redirects, interstitials,         management API (/api/*),    
          previews, QR, .well-known files          SDK ingestion (/v1/*), webhooks,
          L1: in-process cache (HybridCache)       background jobs
                    └────────────────┬─────────────────────┘
@@ -99,15 +103,15 @@ Kyberware runs as two ASP.NET Core services on .NET 11 behind a reverse proxy.
   without Entity Framework Core, and puts click events in a queue instead of waiting for the
   database. Its load profile ([`tests/load`](tests/load)) targets a p95 under 25 ms and a p99
   under 50 ms at a steady 2,000 resolves per second. Run as many replicas as your traffic needs.
-- **`kyberware-control`, the control plane,** holds everything else: the management API and the
-  admin console, SDK ingestion under `/v1/*` with deferred deep-link matching, webhooks, exports and
+- **`kyberware-control`, the control plane,** holds everything else: the management API that the
+  `kyberware` CLI talks to, SDK ingestion under `/v1/*` with deferred deep-link matching, webhooks, exports and
   erasure, and the background jobs (analytics rollups, retention, webhook delivery, domain
   verification, URL reputation checks and, when turned on, GeoIP database updates). It uses Entity
   Framework Core 11 on PostgreSQL (release candidates for now, see
   [Known limitations](#known-limitations)). Several replicas can run side by side: each background
   job takes a PostgreSQL advisory lock per run, so only one replica runs it at a time.
 - **Caddy** terminates TLS with automatic certificates and speaks HTTP/1.1, HTTP/2 and HTTP/3.
-  `/api/`, `/v1/`, `/admin/` and `/abuse-reports/` (each with everything below it) and
+  `/api/`, `/v1/` and `/abuse-reports/` (each with everything below it) and
   `/.well-known/jwks.json` go to the control plane; everything else on the link domain goes to the
   edge. `/metrics` is not published.
 
@@ -165,7 +169,7 @@ answer, against a target of 95 %.
 
 ### Keeping the tiers current
 
-A change made in the console or through the API is written to PostgreSQL first. The control plane
+A change made with the CLI or through the API is written to PostgreSQL first. The control plane
 then removes the affected entries from Valkey and publishes an invalidation on the Valkey channel
 `kyberware:cache:invalidation`. Every edge replica listens on that channel and drops the same entries
 from its own L1, so the next click reads the new version.
@@ -192,7 +196,7 @@ plane writes them before it answers.
 | Unavailable | What still works | What does not |
 |---|---|---|
 | **Valkey** | The edge resolves links from L1 and PostgreSQL. Rate limits fall back to a counter in each replica. | Replicas no longer share rate limits or receive invalidations, so a changed link reaches each replica when its L1 entry expires (30 s; up to 15 min for the `.well-known` files). |
-| **PostgreSQL** | Links still held in L1 or L2 keep resolving until their entries expire (30 s in L1, 10 min in L2). | A link that is not cached answers `503`. Click events of that period are lost. The control plane answers `503` to everything that needs the database, so the console can neither show nor change data and the SDK endpoints fail too. |
+| **PostgreSQL** | Links still held in L1 or L2 keep resolving until their entries expire (30 s in L1, 10 min in L2). | A link that is not cached answers `503`. Click events of that period are lost. The control plane answers `503` to everything that needs the database, so the CLI can neither show nor change data and the SDK endpoints fail too. |
 
 ## Solution layout
 
@@ -207,12 +211,13 @@ Kyberware.sln
 │   ├── Kyberware.Analytics.ClickHouse   experimental ClickHouse analytics provider
 │   ├── Kyberware.Edge                   the edge service (data plane)
 │   ├── Kyberware.Control                the control service (control plane)
-│   └── Kyberware.Admin.Web              admin console: React, Vite and TypeScript, built into the control image
+│   └── Kyberware.Cli                    the kyberware command-line interface
 ├── tests/
 │   ├── Kyberware.UnitTests              routing, consent, slugs and crypto, with CsCheck property tests
 │   ├── Kyberware.ContractTests          OpenAPI, problem-type and webhook-schema contracts
 │   ├── Kyberware.SecurityTests          open redirects, SSRF, tampering, enumeration, cross-tenant access
 │   ├── Kyberware.IntegrationTests       end to end against PostgreSQL 18 and Valkey 8 (Testcontainers)
+│   ├── Kyberware.Cli.Tests              CLI commands, output formats and exit codes
 │   ├── Kyberware.FuzzDriver             SharpFuzz driver for the security fuzz targets, run by hand
 │   └── load/                            k6 resolve profile
 ├── deploy/
@@ -228,20 +233,22 @@ Kyberware.sln
 
 The project references point one way. `Kyberware.Domain` depends on nothing. The edge references only
 `Domain`, `Crypto` and `Persistence.Fast`, so Entity Framework Core never loads on the hot path. The
-control plane references every library. The admin console and the three SDKs build with their own
-tools (npm, Gradle, SwiftPM) and are not part of `Kyberware.sln`.
+control plane references every library. The CLI references only `Domain`, for the API contracts it
+shares with the server. The three SDKs build with their own tools (npm, Gradle, SwiftPM) and are not
+part of `Kyberware.sln`.
 
 ## Quick start (local)
 
-Requirements: Docker with Compose v2. The .NET SDK 11 is needed only to build from source without
-Docker.
+Requirements: Docker with Compose v2, and the Kyberware CLI: a release download
+([docs/cli.md](docs/cli.md#install)), or the .NET SDK 11 to run it from source. The .NET SDK is also
+needed to build the server from source without Docker.
 
 ```sh
 cd deploy
-./setup-dev.sh --build          # Windows: .\setup-dev.ps1 -Build
+./setup-dev.sh --build
 ```
 
-The script:
+On Windows, run `.\setup-dev.ps1 -Build` in PowerShell instead. The script:
 - writes `deploy/.env` with generated secrets, `KYBERWARE_DOMAIN=localhost` and `KYBERWARE_TLS=internal`;
 - builds the two images from source;
 - starts the stack with the development overlay, which also publishes the services on `127.0.0.1`.
@@ -250,25 +257,42 @@ When it is up:
 
 | What | Where |
 |---|---|
-| Admin console | <http://localhost:8081/admin/> |
+| Control plane API, for the CLI | <http://localhost:8081/> |
 | API reference (Development only) | <http://localhost:8081/scalar/v1> |
 | Links and `.well-known` files | <http://localhost:8080/> (edge), or <https://localhost/> through Caddy |
+
+**Install the CLI** from the release page ([docs/cli.md](docs/cli.md#install)), or run it from
+source: type `dotnet run --project src/Kyberware.Cli --` wherever this guide says `kyberware`.
 
 **First sign-in.** On an empty database the control plane creates the tenant `default` with the
 owner key that `deploy/.env` holds as `KYBERWARE_BOOTSTRAP_INITIAL_API_KEY`. It never prints or logs
 that key.
-1. Open the console's **Settings** page and connect with that key.
-2. Create a named owner key there.
-3. Revoke `root-bootstrap`.
+1. Sign in with the CLI: `kyberware login --server http://localhost:8081`, and paste that key when
+   asked.
+2. Create a named owner key: `kyberware keys create --name <your name> --role owner`.
+3. Sign in with the new key and revoke the first one: `kyberware keys revoke root-bootstrap`.
 
-Then:
+Then `kyberware setup` walks through steps 1–3. Or run them as commands:
 
-1. **Domains:** add the host your links live on.
+1. **Domains:** add the host your links live on: `kyberware domains add <host>`.
 2. **Apps:** register your iOS app (Team ID and bundle ID) and Android app (package name and the
-   SHA-256 fingerprint of the signing certificate), and issue an SDK key for each.
-3. **Links:** create a link with a web target, a deep-link path and the store URLs, and open it.
-4. **Deferred deep linking:** set the tenant's consent mode to `full` on the **Settings** page.
-   `KYBERWARE_CONSENT_MODE=full` makes it the default for the bootstrap tenant.
+   SHA-256 fingerprint of the signing certificate):
+   `kyberware apps add ios <bundle-id> --team-id <team-id>` and
+   `kyberware apps add android <package> --fingerprint <sha256>`. Issue an SDK key for each with
+   `kyberware apps sdk-keys create ios:<bundle-id>` (the prefix is needed when the bundle id is
+   registered on both platforms).
+3. **Links:** create a link with a web target and the app's store URLs, and open it:
+   `kyberware links create <url> --app <bundle-id>`.
+4. **Deferred deep linking:** set the workspace's consent mode to `full` with
+   `kyberware workspace edit --consent-mode full`. The server lets only the instance operator change a
+   workspace today (there is no own-workspace update in the API yet): the owners of the workspace that
+   `KYBERWARE_INSTANCE_TENANT_ID` names, otherwise, as in a standard install, the owners of the
+   bootstrap workspace `default`, the one you signed in with
+   ([docs/cli.md](docs/cli.md#instance-operator) gives the whole rule). On a server with several
+   workspaces the operator runs `kyberware workspaces edit <workspace> --consent-mode full`.
+   `KYBERWARE_CONSENT_MODE=full`, set before the first start, makes `full` the default for the
+   bootstrap workspace and for workspaces created without a mode; set later, it changes no existing
+   workspace.
 
 ## Running it for real
 
@@ -279,7 +303,12 @@ Universal Links and App Links therefore work only on a real domain, not with `KY
 
 ```sh
 cd deploy
-cp .env.example .env       # then fill in every value marked REQUIRED
+cp .env.example .env
+```
+
+Fill in every value of `.env` marked REQUIRED, then start the stack:
+
+```sh
 docker compose up -d
 ```
 
@@ -325,7 +354,7 @@ networkPolicy:
 
 ```sh
 owner_key="kyberware_$(LC_ALL=C tr -dc A-Za-z0-9 </dev/urandom | head -c 8)_$(LC_ALL=C tr -dc A-Za-z0-9 </dev/urandom | head -c 43)"
-helm install kyberware oci://ghcr.io/magors-organisation/charts/kyberware --version 1.0.0-a1 \
+helm install kyberware oci://ghcr.io/magors-organisation/charts/kyberware --version 1.0.0-a1-1 \
   -f my-values.yaml \
   --set secrets.masterSecret="$(openssl rand -base64 48)" \
   --set secrets.edgeSecret="$(openssl rand -base64 48)" \
@@ -335,7 +364,7 @@ helm install kyberware oci://ghcr.io/magors-organisation/charts/kyberware --vers
 - **Network policies:** they are on by default. Name your PostgreSQL and Valkey under
   `networkPolicy.postgres` and `networkPolicy.valkey` (as CIDRs, or with namespace and pod
   selectors). Otherwise the migration job and the services cannot reach them.
-- **First owner key:** `secrets.bootstrapOwnerKey` is what you sign in to the console with, exactly as
+- **First owner key:** `secrets.bootstrapOwnerKey` is what you sign in to the CLI with (`kyberware login`), exactly as
   with Compose. The chart's install notes repeat the next steps.
 - **Production profile:** `values-production.yaml` takes its secrets from an existing Secret.
 - **Evaluation install:** `postgresql.enabled=true` and `valkey.enabled=true` bring bundled databases.
@@ -383,7 +412,8 @@ The control service also serves it at `/openapi/v1.json`, with a reference UI at
   - `full`: clicks can be matched to installs, but only for a visitor who gave attribution consent.
 
   In `full` mode the interstitial asks the visitor for that consent. A consent tool can also pass
-  the visitor's choice on the link as `dl_consent`.
+  the visitor's choice on the link as `dl_consent`. Set it with
+  `kyberware workspace edit --consent-mode <mode>` (instance operator only today).
 - **IP addresses:** `KYBERWARE_IP_STORAGE` caps what may be derived from a client address (`none`,
   `hash_only` (the default), `prefix` or `full`).
 - **What the SDKs send without consent:**
@@ -395,8 +425,14 @@ The control service also serves it at `/openapi/v1.json`, with a reference UI at
   - The Android and iOS SDKs report a `link_open` when the app is opened through one of your links,
     whatever the consent state. It is treated as a first-party measurement of your own link, and the
     server records it as a direct open.
-- **Data subject requests:** the console and the API erase everything recorded for one
-  `install_id`, and the API exports all of a tenant's data (`GET /api/v1/exports/tenant`).
+- **Data subject requests:** `kyberware privacy erase <install-id>` and the API erase the installs,
+  the attributions and the SDK events stored in PostgreSQL for one `install_id`. Two copies of it
+  stay: the payloads of `attribution.created` webhook deliveries (and what your endpoints received),
+  and, with the ClickHouse analytics provider, the SDK events in ClickHouse. `kyberware export` (the
+  API's `GET /api/v1/exports/tenant`) downloads a ZIP of the workspace's records: the workspace,
+  domains, apps, campaigns, links, webhooks, API keys, installs, attributions, abuse reports and the
+  audit log. It leaves out click events, SDK events, webhook deliveries and the domain check history;
+  `kyberware stats export` exports the analytics.
 
 The operator is the data controller; check these settings against your own legal basis.
 
@@ -405,6 +441,14 @@ The operator is the data controller; check these settings against your own legal
 - **Alpha:** an early pre-release. It builds on .NET 11 and on release candidates of Entity Framework
   Core 11 and its PostgreSQL provider, and moves to their final versions when they ship. The API and
   the configuration may still change.
+- **CLI binaries:** the programs attached to each release are not code-signed, so macOS Gatekeeper
+  and Windows SmartScreen may block or warn at their first start. Verify the download and start it
+  as [docs/cli.md](docs/cli.md#verify-the-download) describes.
+- **Own workspace:** its name and consent mode are changed only by the instance operator, because the
+  API has no `PATCH /api/v1/tenants/me` yet. `KYBERWARE_ALLOW_TENANT_SELF_SERVICE=true` does not make
+  every owner one: it lets the owners of the server's only workspace operate it when neither
+  `KYBERWARE_INSTANCE_TENANT_ID` nor the bootstrap workspace names an operator, and it keeps the server
+  to that one workspace ([docs/cli.md](docs/cli.md#instance-operator)).
 - **SDK distribution:** the SDKs are not yet on npm, Maven Central or CocoaPods. Build them from
   this repository as each guide describes; the iOS package resolves directly from it.
 - **GeoIP:** country-based rules and breakdowns need a MaxMind GeoLite2 or GeoIP2 database that you
@@ -439,11 +483,15 @@ dotnet build Kyberware.sln -c Release
 dotnet run --project tests/Kyberware.UnitTests -c Release
 dotnet run --project tests/Kyberware.ContractTests -c Release
 dotnet run --project tests/Kyberware.SecurityTests -c Release
-dotnet run --project tests/Kyberware.IntegrationTests -c Release   # needs Docker (Testcontainers)
+dotnet run --project tests/Kyberware.Cli.Tests -c Release
+dotnet run --project tests/Kyberware.IntegrationTests -c Release
 ```
 
-- **Admin console:** `src/Kyberware.Admin.Web` (`npm ci && npm run build`); the control image embeds
-  its build.
+- **Integration tests** need Docker (Testcontainers).
+- **CLI:** `dotnet run --project src/Kyberware.Cli -- --help`. Releases publish self-contained
+  single-file programs for Windows, Linux and macOS on x64 and Arm64 ([`docs/cli.md`](docs/cli.md));
+  `python .github/scripts/cli-package.py package --rid <rid>` builds the archive the same way as a
+  release (Python 3.12, .NET SDK 11).
 - **CI:** the workflows in [`.github/workflows`](.github/workflows) are the reference for every other
   check.
 

@@ -3,7 +3,7 @@
 // bundle is loaded on every page view of every customer site, ahead of their own content.
 //
 // The hard bound is < 100 kB per SDK. This budget is deliberately
-// an order of magnitude tighter, because the global build carries the smart banner in two languages
+// an order of magnitude tighter, because the global build carries the smart banner
 // with full keyboard and screen-reader support, and the point of the check is to notice the day a
 // dependency or a feature quietly doubles it — not to squeeze the last kilobyte. Raise it only with
 // a reason in the commit message.

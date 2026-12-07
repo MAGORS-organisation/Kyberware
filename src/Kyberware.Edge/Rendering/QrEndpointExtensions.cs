@@ -160,7 +160,7 @@ public static class QrEndpointExtensions
         string payload = ShortLinkUrl.Build(host, normalizedSlug)!;
 
         InterstitialOptions pageOptions = options.Value;
-        PageStrings strings = PageStrings.For(PrimaryLanguage(context.Request), domain, pageOptions);
+        PageStrings strings = PageStrings.English;
         PageBranding branding = PageBranding.Resolve(pageOptions.Branding, domain, pageOptions);
 
         byte[] image = QrCodeRenderer.Render(
@@ -217,37 +217,4 @@ public static class QrEndpointExtensions
         return false;
     }
 
-    /// <summary>
-    /// Reads the primary language subtag from <c>Accept-Language</c>, for the image's accessible name.
-    /// </summary>
-    /// <param name="request">The request.</param>
-    /// <returns>The subtag, or <see langword="null"/>.</returns>
-    /// <remarks>
-    /// Deliberately crude: the first tag wins and quality values are ignored. The value selects between
-    /// two translations of a <c>title</c> element, which is not worth a full content negotiation, and
-    /// the header is never stored or logged.
-    /// </remarks>
-    private static string? PrimaryLanguage(HttpRequest request)
-    {
-        const int maxHeaderLength = 256;
-
-        StringValues header = request.Headers.AcceptLanguage;
-
-        if (StringValues.IsNullOrEmpty(header))
-        {
-            return null;
-        }
-
-        string? first = header[0];
-
-        if (string.IsNullOrWhiteSpace(first) || first.Length > maxHeaderLength)
-        {
-            return null;
-        }
-
-        ReadOnlySpan<char> span = first.AsSpan();
-        int end = span.IndexOfAny(',', ';');
-
-        return end < 0 ? first.Trim() : span[..end].Trim().ToString();
-    }
 }

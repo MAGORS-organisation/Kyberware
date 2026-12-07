@@ -11,7 +11,7 @@
 # What it changes:
 #   - kyberware-edge, kyberware-control, postgres and valkey publish their ports on 127.0.0.1, so you can talk
 #     to the services over plain HTTP without Caddy:   http://localhost:8080  (edge)
-#                                                      http://localhost:8081  (control, /admin/)
+#                                                      http://localhost:8081  (control, for the CLI)
 #   - one edge replica (a published port cannot be shared by two containers)
 #   - Caddy still runs, on https://localhost with its own local CA (KYBERWARE_TLS=internal), because the
 #     /.well-known files only count over https — accept the certificate warning or install the CA

@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Logger } from '../src/log';
-import { BANNER_STRINGS, DISMISSED_UNTIL_KEY, createSmartBanner, isBannerDismissed, resolveLanguage } from '../src/smart-banner';
+import { BANNER_STRINGS, DISMISSED_UNTIL_KEY, createSmartBanner, isBannerDismissed } from '../src/smart-banner';
 import { createMemoryStore } from '../src/storage';
 import type { KeyValueStore } from '../src/storage';
 import type { PlatformInfo, SmartBannerHandle, SmartBannerOptions } from '../src/types';
-import { setNavigatorLanguage } from './helpers';
 
 const IOS_SAFARI: PlatformInfo = { platform: 'ios', channel: 'browser', isInAppWebView: false, isCrawler: false, osVersion: '17.5' };
 const IOS_INSTAGRAM: PlatformInfo = { platform: 'ios', channel: 'in_app_ig', isInAppWebView: true, isCrawler: false };
@@ -34,9 +33,9 @@ describe('smart banner (WCAG 2.2 AA)', () => {
   let store: KeyValueStore;
   const handles: SmartBannerHandle[] = [];
 
-  function show(options: Partial<SmartBannerOptions> = {}, platform: PlatformInfo = IOS_SAFARI, language: 'en' | 'sk' | 'auto' = 'en') {
+  function show(options: Partial<SmartBannerOptions> = {}, platform: PlatformInfo = IOS_SAFARI) {
     const { logger, errors } = silentLogger();
-    const handle = createSmartBanner({ appName: 'Zak', openUrl: OPEN_URL, ...options }, { store, platform, language, logger });
+    const handle = createSmartBanner({ appName: 'Zak', openUrl: OPEN_URL, ...options }, { store, platform, logger });
     if (handle !== null) handles.push(handle);
     return { handle, errors };
   }
@@ -98,25 +97,11 @@ describe('smart banner (WCAG 2.2 AA)', () => {
     expect(show().handle!.shadowRoot.querySelector('.b')!.className).toBe('b auto');
   });
 
-  it('speaks Slovak when asked, or when the browser does', () => {
-    const sk = show({}, IOS_SAFARI, 'sk').handle!.shadowRoot;
-    expect(sk.querySelector('a.cta')!.textContent).toBe('Otvoriť');
-    expect(sk.querySelector('button.x')!.getAttribute('aria-label')).toBe('Zavrieť banner');
-    expect(sk.querySelector('[role="region"]')!.getAttribute('lang')).toBe('sk');
-    expect(sk.querySelector('.s')!.textContent).toBe(BANNER_STRINGS.sk.tagline);
-
-    setNavigatorLanguage('sk-SK');
-    expect(resolveLanguage('auto')).toBe('sk');
-    expect(show({}, IOS_SAFARI, 'auto').handle!.shadowRoot.querySelector('a.cta')!.textContent).toBe('Otvoriť');
-    setNavigatorLanguage('de-DE');
-    expect(resolveLanguage('auto')).toBe('en');
-    expect(resolveLanguage('sk', 'en-US')).toBe('sk');
-  });
-
-  it('localises the tagline and accepts string overrides', () => {
-    const root = show({ tagline: { en: 'Deals inside', sk: 'Zľavy v aplikácii' }, strings: { open: 'Get app' } }, IOS_SAFARI, 'sk').handle!.shadowRoot;
-    expect(root.querySelector('.s')!.textContent).toBe('Zľavy v aplikácii');
+  it('accepts a custom tagline and string overrides', () => {
+    const root = show({ tagline: 'Deals inside', strings: { open: 'Get app' } }).handle!.shadowRoot;
+    expect(root.querySelector('.s')!.textContent).toBe('Deals inside');
     expect(root.querySelector('a.cta')!.textContent).toBe('Get app');
+    expect(root.querySelector('[role="region"]')!.getAttribute('lang')).toBe('en');
   });
 
   it('escapes text: app names are content, never markup', () => {
@@ -183,7 +168,7 @@ describe('smart banner (WCAG 2.2 AA)', () => {
   });
 
   it('shows the in-app hint only inside an in-app webview', () => {
-    expect(show({}, IOS_INSTAGRAM).handle!.shadowRoot.querySelector('.h')!.textContent).toBe(BANNER_STRINGS.en.inAppHint);
+    expect(show({}, IOS_INSTAGRAM).handle!.shadowRoot.querySelector('.h')!.textContent).toBe(BANNER_STRINGS.inAppHint);
     expect(show({}, IOS_SAFARI).handle!.shadowRoot.querySelector('.h')).toBeNull();
   });
 

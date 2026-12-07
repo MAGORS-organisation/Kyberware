@@ -4,8 +4,8 @@
 //
 // Creates the links resolve.js needs and writes corpus.json next to it. Node rather than k6, for one
 // reason: k6 has no way to write a file, and the corpus has to outlive the process that created it
-// so that a run can be repeated against the same links. Node 22 already builds the admin console and
-// runs this seeder in release.yml, so this adds nothing to the tool chain.
+// so that a run can be repeated against the same links. Node 22 already builds the web SDK and runs
+// this seeder in release.yml, so this adds nothing to the tool chain.
 //
 //   node seed.js \
 //     --control https://control.example.com \

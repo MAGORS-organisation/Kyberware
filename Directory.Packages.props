@@ -110,6 +110,19 @@
   </ItemGroup>
 
   <!-- ====================================================================
+       Command-line interface — kyberware. All MIT.
+       ==================================================================== -->
+  <ItemGroup Label="CLI">
+    <PackageVersion Include="System.CommandLine" Version="2.0.15" />
+    <PackageVersion Include="Spectre.Console" Version="0.57.2" />
+    <!--
+      Parses the routing-rules YAML; only the low-level parser (YamlDotNet.Core) is used, never the
+      reflection-based deserializer, so the CLI stays trimmable.
+    -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+  </ItemGroup>
+
+  <!-- ====================================================================
        Testing — xunit.v3 on Microsoft.Testing.Platform (no VSTest runner).
 
        Microsoft.NET.Test.Sdk is pinned for tooling that asks for it, but it is
