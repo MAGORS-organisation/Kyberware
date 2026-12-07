@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using Kyberware.Control.Features.Shared;
 using Kyberware.Control.Identity;
+using Kyberware.Domain.Contracts;
 using Kyberware.Domain.Entities;
 
 using Microsoft.AspNetCore.Http;

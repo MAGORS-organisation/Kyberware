@@ -1907,14 +1907,6 @@
     "GET /api/v1/links/{id}/simulate": {
       "operationId": "SimulateLink",
       "parameters": {
-        "Accept-Language@header": {
-          "required": false,
-          "schema": {
-            "type": [
-              "string"
-            ]
-          }
-        },
         "app_version@query": {
           "required": false,
           "schema": {
@@ -2033,14 +2025,6 @@
     "POST /api/v1/links/{id}/simulate": {
       "operationId": "SimulateLinkFromBody",
       "parameters": {
-        "Accept-Language@header": {
-          "required": false,
-          "schema": {
-            "type": [
-              "string"
-            ]
-          }
-        },
         "id@path": {
           "required": true,
           "schema": {
@@ -3787,12 +3771,6 @@
       ],
       "properties": {
         "consent_mode_override": {
-          "type": [
-            "null",
-            "string"
-          ]
-        },
-        "default_language": {
           "type": [
             "null",
             "string"

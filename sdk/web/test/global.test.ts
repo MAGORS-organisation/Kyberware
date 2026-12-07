@@ -26,7 +26,6 @@ describe('global IIFE entry', () => {
       'data-endpoint': 'https://links.example.sk',
       'data-sdk-key': 'kwsdk_test',
       'data-banner': JSON.stringify({ appName: 'Zak', openUrl: 'https://links.example.sk/aB3xK9pQ', showOn: ['other', 'desktop', 'ios', 'android'] }),
-      'data-language': 'sk',
     });
 
     const mod = await import('../src/global');
@@ -37,7 +36,7 @@ describe('global IIFE entry', () => {
     expect(instance!.getConsent()).toEqual({ analytics: false, attribution: false });
     const host = document.querySelector('[data-kyberware-banner]')!;
     expect(host).not.toBeNull();
-    expect(host.shadowRoot!.querySelector('a.cta')!.textContent).toBe('Otvoriť');
+    expect(host.shadowRoot!.querySelector('a.cta')!.textContent).toBe('Open');
     expect(mod.boot()).toBe(instance);
   });
 

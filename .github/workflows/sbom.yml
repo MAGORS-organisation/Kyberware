@@ -4,7 +4,6 @@
 #
 #   kyberware-dotnet.cdx.json      CycloneDX .NET tool over Kyberware.sln (test projects excluded)
 #   kyberware-web-sdk.cdx.json     `npm sbom` of sdk/web (production tree)
-#   kyberware-admin-web.cdx.json   `npm sbom` of src/Kyberware.Admin.Web (production tree)
 #   kyberware-cbom.cdx.json        .github/scripts/cbom.py — the cryptographic inventory defined there
 #
 # Every document is validated against the CycloneDX JSON schema (.github/scripts/validate-cdx.py)
@@ -97,12 +96,11 @@ jobs:
         with:
           node-version: 22
 
-      - name: npm SBOMs (sdk/web, src/Kyberware.Admin.Web)
+      - name: npm SBOM (sdk/web)
         # `npm sbom` reads the lock file (--package-lock-only), so no install is needed. The
         # production tree is what ships; dev tooling is covered by the licence and audit jobs.
         run: |
           ( cd sdk/web           && npm sbom --sbom-format cyclonedx --sbom-type library     --omit dev --package-lock-only ) > sbom/kyberware-web-sdk.cdx.json
-          ( cd src/Kyberware.Admin.Web && npm sbom --sbom-format cyclonedx --sbom-type application --omit dev --package-lock-only ) > sbom/kyberware-admin-web.cdx.json
 
       - name: CBOM (cryptographic bill of materials)
         run: python3 .github/scripts/cbom.py --repo-root . --version "${{ steps.version.outputs.version }}" --output sbom/kyberware-cbom.cdx.json

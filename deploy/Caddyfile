@@ -9,7 +9,7 @@
 # Routing (single host):
 #   /.well-known/jwks.json                       → kyberware-control  (public signing keys)
 #   /.well-known/*                               → kyberware-edge     (AASA, assetlinks.json)
-#   /api/*  /v1/*  /admin*  /abuse-reports*      → kyberware-control  (API, admin console; API reference disabled in Production by default)
+#   /api/*  /v1/*  /abuse-reports*               → kyberware-control  (API for the CLI and the SDKs; API reference disabled in Production by default)
 #   everything else, i.e. /{slug}, /{slug}/qr    → kyberware-edge
 #
 # !!! /.well-known RESPONSES MUST NEVER BE REDIRECTED !!!
@@ -109,7 +109,7 @@
 		respond 404
 	}
 
-	@control path /api/* /v1/* /admin /admin/* /abuse-reports /abuse-reports/*
+	@control path /api/* /v1/* /abuse-reports /abuse-reports/*
 	handle @control {
 		import to_control
 	}
@@ -148,11 +148,10 @@ http://{$KYBERWARE_DOMAIN} {
 }
 
 # ---- optional: a separate host name for the control plane ---------------------------------------
-# Many deployments keep the admin console and API off the link domain. Uncomment, set the name,
-# and remove `/admin*` (and optionally `/api/*` for API calls) from @control above if the link
-# host should not expose them at all. /.well-known/jwks.json stays reachable on both hosts.
+# Many deployments keep the management API off the link domain. Uncomment, set the name, and
+# remove `/api/*` from @control above if the link host should not expose it at all. /.well-known/jwks.json stays reachable on both hosts.
 #
-# admin.example.com {
+# control.example.com {
 # 	tls {$KYBERWARE_TLS}
 # 	encode zstd gzip
 # 	import security_headers

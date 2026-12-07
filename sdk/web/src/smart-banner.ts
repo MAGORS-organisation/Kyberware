@@ -4,7 +4,6 @@ import { isSafeWebUrl } from './url.js';
 import type {
   DevicePlatform,
   DismissReason,
-  Language,
   PlatformInfo,
   SmartBannerHandle,
   SmartBannerOptions,
@@ -31,32 +30,14 @@ import type {
 /** Storage key holding the epoch millisecond until which the banner stays dismissed. */
 export const DISMISSED_UNTIL_KEY = 'banner.dismissed_until';
 
-type Lang = 'en' | 'sk';
-
-/** Built-in strings. Language-neutral product copy is the integrator's to override. */
-export const BANNER_STRINGS: Readonly<Record<Lang, SmartBannerStrings>> = {
-  en: {
-    regionLabel: 'App banner',
-    tagline: 'Faster in the app',
-    open: 'Open',
-    dismiss: 'Dismiss banner',
-    inAppHint: 'Tap Open to continue in the app.',
-  },
-  sk: {
-    regionLabel: 'Banner aplikácie',
-    tagline: 'V aplikácii je to rýchlejšie',
-    open: 'Otvoriť',
-    dismiss: 'Zavrieť banner',
-    inAppHint: 'Ťuknite na Otvoriť a pokračujte v aplikácii.',
-  },
+/** Built-in English strings. English is the only language the SDK ships; integrators may override any of them. */
+export const BANNER_STRINGS: Readonly<SmartBannerStrings> = {
+  regionLabel: 'App banner',
+  tagline: 'Faster in the app',
+  open: 'Open',
+  dismiss: 'Dismiss banner',
+  inAppHint: 'Tap Open to continue in the app.',
 };
-
-/** Pick a UI language: an explicit choice wins, `auto` follows the browser (SK, else EN). */
-export function resolveLanguage(preference: Language, navigatorLanguage?: string): Lang {
-  if (preference === 'en' || preference === 'sk') return preference;
-  const nav = navigatorLanguage ?? (globalThis as { navigator?: { language?: string } }).navigator?.language;
-  return typeof nav === 'string' && /^sk\b/i.test(nav) ? 'sk' : 'en';
-}
 
 /** `true` while a previous dismissal is still remembered. */
 export function isBannerDismissed(store: KeyValueStore, now: number = Date.now()): boolean {
@@ -101,7 +82,6 @@ line-height:1;cursor:pointer;border-radius:50%}
 export interface BannerContext {
   readonly store: KeyValueStore;
   readonly platform: PlatformInfo;
-  readonly language: Language;
   readonly logger?: Logger | undefined;
   readonly document?: Document | undefined;
   readonly now?: (() => number) | undefined;
@@ -143,8 +123,7 @@ export function createSmartBanner(options: SmartBannerOptions, context: BannerCo
     return null;
   }
 
-  const lang = resolveLanguage(options.language ?? context.language);
-  const strings: SmartBannerStrings = { ...BANNER_STRINGS[lang], ...options.strings };
+  const strings: SmartBannerStrings = { ...BANNER_STRINGS, ...options.strings };
   const position = options.position ?? 'bottom';
   const tagline = options.tagline;
 
@@ -157,7 +136,7 @@ export function createSmartBanner(options: SmartBannerOptions, context: BannerCo
   banner.setAttribute('data-pos', position);
   banner.setAttribute('role', 'region');
   banner.setAttribute('aria-label', strings.regionLabel);
-  banner.setAttribute('lang', lang);
+  banner.setAttribute('lang', 'en');
 
   const icon = options.iconUrl;
   if (icon !== undefined && (/^https:\/\/\S+$/i.test(icon) || /^data:image\/[\w.+-]+[;,]/i.test(icon))) {
@@ -172,7 +151,7 @@ export function createSmartBanner(options: SmartBannerOptions, context: BannerCo
   const text = el('div', 't');
   text.append(
     el('span', 'n', options.appName),
-    el('span', 's', tagline === undefined ? strings.tagline : typeof tagline === 'string' ? tagline : tagline[lang]),
+    el('span', 's', tagline ?? strings.tagline),
   );
   if (platform.isInAppWebView) text.appendChild(el('span', 'h', strings.inAppHint));
 

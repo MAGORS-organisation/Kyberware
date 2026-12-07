@@ -29,16 +29,29 @@ CI runs the same checks on every pull request; the workflows in [.github/workflo
 are the reference. Run the relevant ones locally before you push:
 
 ```sh
-dotnet build Kyberware.sln -c Release            # warnings are errors
+dotnet build Kyberware.sln -c Release
 dotnet format Kyberware.sln --verify-no-changes
 dotnet run --project tests/Kyberware.UnitTests -c Release
 dotnet run --project tests/Kyberware.ContractTests -c Release
 dotnet run --project tests/Kyberware.SecurityTests -c Release
-dotnet run --project tests/Kyberware.IntegrationTests -c Release   # needs Docker
+dotnet run --project tests/Kyberware.Cli.Tests -c Release
+dotnet run --project tests/Kyberware.IntegrationTests -c Release
 ```
 
-- **Admin console** (`src/Kyberware.Admin.Web`): `npm ci`, `npm run lint`, `npm run typecheck`,
-  `npm run build`.
+The build treats warnings as errors, and the integration tests need Docker.
+
+- **CLI** (`src/Kyberware.Cli`): part of `Kyberware.sln`, built with the commands above and tested by
+  `tests/Kyberware.Cli.Tests`.
+  - A test parses every `kyberware` command written in `docs/cli.md`, the README and the SDK guides,
+    so a changed option shows up as a failing test until the docs follow.
+  - Pull requests also build the release archives on the same hosts as a release, and start them where
+    a runner can: `CLI package (windows)`, `CLI package (linux)` and `CLI package (macos)`. Locally:
+    `python .github/scripts/cli-package.py package --rid <your rid> --smoke always`, for example with
+    `win-x64`, `linux-x64` or `osx-arm64` (Python 3.12 and the .NET SDK 11).
+  - The release build restores against a lock file derived from `src/Kyberware.Cli/packages.lock.json`
+    at build time, so a package update needs no second lock file.
+  - Two builds give byte-identical archives with the same .NET SDK, the same runtime pack and the same
+    `SOURCE_DATE_EPOCH` (by default the time of the last commit).
 - **Web SDK** (`sdk/web`): `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`,
   `npm run size`.
 - **Android and iOS SDKs:** see their READMEs. Their workflows build and test them on GitHub's
@@ -46,9 +59,30 @@ dotnet run --project tests/Kyberware.IntegrationTests -c Release   # needs Docke
 
 Two thresholds apply to coverage:
 - `Kyberware.Domain` and `Kyberware.Crypto` keep at least 90 % line coverage.
-- The product as a whole keeps at least 70 %, measured over all four test suites.
+- The product as a whole keeps at least 70 %, measured over all five test suites.
 
 A change in behaviour comes with a test that fails without it.
+
+## Versions
+
+A release branch bumps every version file to the same version at once, and the check
+`Version files agree` (`.github/scripts/version-files.sh`) compares them on every pull request; the
+release workflow runs it again on the tag:
+
+- `Directory.Build.props` (`VersionPrefix`, `VersionSuffix`);
+- the image tag defaults of `deploy/docker-compose.yml`, and `KYBERWARE_VERSION` in
+  `deploy/.env.example`;
+- `ARG VERSION` in `deploy/docker/Dockerfile.edge` and `deploy/docker/Dockerfile.control`;
+- `deploy/helm/kyberware/Chart.yaml` (`version`, `appVersion`) and the image tags of
+  `deploy/helm/kyberware/values-production.yaml`;
+- the web SDK: `package.json`, the root version in `package-lock.json`, `src/index.ts` and its README;
+- the Android SDK: `gradle.properties` and its README; the iOS SDK: `Kyberware.swift` and its README;
+- the README: the chart version and the status line at its top; the install snippets of
+  `docs/cli.md`; and a dated section of `CHANGELOG.md` with its link.
+
+Trial builds of an alpha are numbered `-aN-1` to `-aN-9`, for example `1.0.0-a1-1`. SemVer compares
+`a1-10` as text and sorts it below `a1-2`, so a tenth trial would look older than the ninth to Helm,
+npm, Swift Package Manager and Dependabot.
 
 ## Contracts
 

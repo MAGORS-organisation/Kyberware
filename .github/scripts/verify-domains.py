@@ -64,7 +64,7 @@ def outcome(payload) -> tuple[bool | None, str]:
     """(verified?, human readable detail) from a verify response; None when the shape is unknown."""
     if isinstance(payload, dict) and isinstance(payload.get("ok"), bool):
         failed = [c.get("kind", "?") for c in payload.get("checks") or [] if isinstance(c, dict) and c.get("status") == "failed"]
-        detail = "ok" if payload["ok"] else "failed: " + (", ".join(failed) or "see the console")
+        detail = "ok" if payload["ok"] else "failed: " + (", ".join(failed) or "see kyberware domains get <host>")
         return payload["ok"], detail
     return None, repr(payload)[:400]
 

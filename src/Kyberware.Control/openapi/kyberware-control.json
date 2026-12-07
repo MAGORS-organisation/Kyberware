@@ -872,7 +872,7 @@
           "Links"
         ],
         "summary": "Answers what a given client would get, without generating a click.",
-        "description": "Runs the same routing engine the edge runs and returns the decision together with a line per rule saying why it matched or why it lost. Nothing is written: no click event, no attribution. The explanation is available in English and Slovak through Accept-Language.",
+        "description": "Runs the same routing engine the edge runs and returns the decision together with a line per rule saying why it matched or why it lost. Nothing is written: no click event, no attribution.",
         "operationId": "SimulateLink",
         "parameters": [
           {
@@ -953,13 +953,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1006,13 +999,6 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
             "schema": {
               "type": "string"
             }
@@ -3324,7 +3310,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Reads public authentication and OIDC configuration for the administration console.",
+        "summary": "Reads public authentication and OIDC configuration for sign-in clients such as the Kyberware CLI.",
         "operationId": "GetAuthConfig",
         "responses": {
           "200": {
@@ -4548,7 +4534,7 @@
             "description": "Scopes to request during interactive sign in."
           }
         },
-        "description": "Public authentication and OIDC configuration for the administration UI."
+        "description": "Public authentication and OIDC configuration for sign-in clients such as the Kyberware CLI."
       },
       "BreakdownResponse": {
         "required": [
@@ -4879,13 +4865,6 @@
               "string"
             ],
             "description": "Consent mode override for this domain. It may only tighten the tenant setting."
-          },
-          "default_language": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Default language for the interstitial page on this domain."
           },
           "default_og": {
             "oneOf": [

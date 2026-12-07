@@ -143,16 +143,6 @@ public static class ManageDomains
             return consentFailure!;
         }
 
-        string? defaultLanguage = request.DefaultLanguage?.Trim().ToLowerInvariant();
-
-        if (!string.IsNullOrEmpty(defaultLanguage)
-            && (defaultLanguage.Length is < 2 or > 3 || !defaultLanguage.All(char.IsAsciiLetterLower)))
-        {
-            return KyberwareProblem.Validation(
-                "default_language",
-                "The default language is a primary language subtag such as en or sk.");
-        }
-
         if (!ControlJson.TryValidateOgMeta(request.DefaultOg, out string? ogError))
         {
             return KyberwareProblem.Validation("default_og.image_url", ogError);
@@ -167,13 +157,6 @@ public static class ManageDomains
             DefaultOg = ControlJson.WriteOgMeta(request.DefaultOg),
             IsActive = !requireOwnership,
         };
-
-        if (!string.IsNullOrEmpty(defaultLanguage))
-        {
-            // The edge reads the interstitial language of a host from the branding document
-            // (DapperDomainConfigStore). The value is two or three ASCII letters, checked above.
-            domain.Branding = "{\"default_language\":\"" + defaultLanguage + "\"}";
-        }
 
         try
         {

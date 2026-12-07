@@ -7,7 +7,7 @@ It does three things:
 - reports App Link opens;
 - batches events.
 
-MIT-licensed. Version `1.0.0-a1`, an alpha. Requires Android 6.0 (API 23) or later.
+MIT-licensed. Version `1.0.0-a1-2`, an alpha. Requires Android 6.0 (API 23) or later.
 
 ## Install
 
@@ -20,7 +20,7 @@ Maven repository. You need:
 
 ```sh
 cd sdk/android
-gradle :kyberware-sdk:publishToMavenLocal -Pkyberware.sdk.version=1.0.0-a1
+gradle :kyberware-sdk:publishToMavenLocal -Pkyberware.sdk.version=1.0.0-a1-2
 ```
 
 Then add it to your app:
@@ -30,7 +30,7 @@ Then add it to your app:
 dependencyResolutionManagement { repositories { mavenLocal(); google(); mavenCentral() } }
 
 // app/build.gradle.kts
-dependencies { implementation("net.kyberware:kyberware-sdk:1.0.0-a1") }
+dependencies { implementation("net.kyberware:kyberware-sdk:1.0.0-a1-2") }
 ```
 
 ## Use
@@ -88,9 +88,10 @@ paths.
 
 ### App Links
 
-1. Register the app in the Kyberware console with its package name and the SHA-256 fingerprint of
-   its signing certificate. With Play App Signing, that is the app signing key's certificate (Play
-   Console › Test and release › App integrity), not the upload key's.
+1. Register the app with its package name and the SHA-256 fingerprint of its signing certificate:
+   `kyberware apps add android <package> --fingerprint <sha256>`. With Play App Signing, that is the
+   app signing key's certificate (Play Console › Test and release › App integrity), not the upload
+   key's.
 2. Kyberware then publishes `/.well-known/assetlinks.json` on your link domain.
 3. Declare the domain in an `intent-filter` with `android:autoVerify="true"`.
 

@@ -5,7 +5,6 @@ using Kyberware.Control.Features.Shared;
 using Kyberware.Control.Identity;
 using Kyberware.Control.Infrastructure;
 
-using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 
 using Scalar.AspNetCore;
@@ -50,7 +49,6 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 
 // Baseline security headers on all control-plane responses (API, health, docs).
-// The admin console applies its full strict CSP in ServeAdminSpaAsync and static file responses.
 app.Use(static (context, next) =>
 {
     IHeaderDictionary headers = context.Response.Headers;
@@ -59,28 +57,6 @@ app.Use(static (context, next) =>
     headers.TryAdd("Referrer-Policy", "no-referrer");
     return next();
 });
-
-if (control.ServeAdminSpa)
-{
-    // Before routing and authorization, and that ordering is load bearing. A request for a file has
-    // no endpoint, and a request without an endpoint is judged by the fallback policy, which denies
-    // everything: placed after UseAuthorization, the console's own script and stylesheet answered
-    // 401 to a browser that had not signed in yet, which is every browser. Only files that exist
-    // under wwwroot are served here; everything else falls through to the pipeline below.
-    app.UseDefaultFiles();
-    app.UseStaticFiles(new StaticFileOptions
-    {
-        // The console's own files carry its Content-Security-Policy: the credential it holds
-        // in the browser is only as safe as the guarantee that no foreign script runs on its origin.
-        OnPrepareResponse = static file =>
-        {
-            if (AdminConsoleSecurityHeaders.IsConsolePath(file.Context.Request.Path))
-            {
-                AdminConsoleSecurityHeaders.Apply(file.Context);
-            }
-        },
-    });
-}
 
 app.UseRouting();
 app.UseCors();
@@ -138,80 +114,7 @@ if (app.Environment.IsDevelopment() || control.ExposeApiDocs)
         .RequireRateLimiting(KyberwareRateLimitPolicies.Read);
 }
 
-if (control.ServeAdminSpa)
-{
-    // The fallback serves the administration application for anything that is not an API path, not a
-    // health probe and not a real file. It is deliberately not MapFallbackToFile: that would answer a
-    // mistyped API route with the SPA's index page and a 200, and an integrator debugging a typo
-    // would spend an afternoon wondering why the API returns HTML.
-    app.MapFallback(ServeAdminSpaAsync)
-        .AllowAnonymous()
-        .DisableRateLimiting()
-        .ExcludeFromDescription();
-}
-
 await app.RunAsync();
-
-// Serves the administration single-page application, or a problem document for an API path that
-// matched no endpoint. A local function rather than a class because it is the composition root's own
-// last route and has no other caller.
-static async Task ServeAdminSpaAsync(HttpContext context)
-{
-    PathString path = context.Request.Path;
-
-    bool isApi =
-        path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWithSegments("/v1", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWithSegments("/.well-known", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWithSegments("/healthz", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWithSegments("/readyz", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWithSegments("/livez", StringComparison.OrdinalIgnoreCase);
-
-    if (isApi || !HttpMethods.IsGet(context.Request.Method))
-    {
-        await Results
-            .Problem(
-                title: "The resource does not exist.",
-                detail: "No route of this API matches the request.",
-                statusCode: StatusCodes.Status404NotFound,
-                type: ProblemCodes.Base + "not-found")
-            .ExecuteAsync(context);
-
-        return;
-    }
-
-    IWebHostEnvironment environment = context.RequestServices.GetRequiredService<IWebHostEnvironment>();
-    KyberwareControlOptions options = context.RequestServices
-        .GetRequiredService<IOptions<KyberwareControlOptions>>()
-        .Value;
-
-    IFileInfo index = environment.WebRootFileProvider.GetFileInfo(options.SpaIndexFile);
-
-    if (!index.Exists)
-    {
-        // No bundled application in this build. Saying so plainly beats a blank 404 that looks like
-        // a routing bug: the branch that cannot serve says why.
-        await Results
-            .Problem(
-                title: "The administration application is not bundled in this build.",
-                detail: "Set Kyberware:Control:ServeAdminSpa to false, or publish the application into "
-                    + "wwwroot.",
-                statusCode: StatusCodes.Status404NotFound,
-                type: ProblemCodes.Base + "not-found")
-            .ExecuteAsync(context);
-
-        return;
-    }
-
-    context.Response.ContentType = "text/html; charset=utf-8";
-    AdminConsoleSecurityHeaders.Apply(context);
-
-    // No-store rather than a long cache: the index page names the hashed asset bundles, so a cached
-    // index is how a deployment keeps serving yesterday's application after a release.
-    context.Response.Headers.CacheControl = "no-store";
-
-    await context.Response.SendFileAsync(index, context.RequestAborted);
-}
 
 /// <summary>
 /// Entry point marker, so that the integration tests can reference this assembly's host with

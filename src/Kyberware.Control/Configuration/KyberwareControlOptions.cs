@@ -7,10 +7,9 @@ namespace Kyberware.Control.Configuration;
 /// </summary>
 /// <remarks>
 /// Everything here is a policy decision an operator may reasonably want to change without a
-/// rebuild: how a short URL is composed, how large a page or a bulk batch may be, and whether the
-/// bundled administration SPA is served at all. Validation runs at startup
-/// (<c>ValidateOnStart</c>), so a mistyped value refuses to boot rather than surfacing as a
-/// malformed short URL a week later.
+/// rebuild: how a short URL is composed and how large a page or a bulk batch may be. Validation runs
+/// at startup (<c>ValidateOnStart</c>), so a mistyped value refuses to boot rather than surfacing as
+/// a malformed short URL a week later.
 /// </remarks>
 public sealed class KyberwareControlOptions
 {
@@ -115,31 +114,6 @@ public sealed class KyberwareControlOptions
 
         return (int)(hash % 1024);
     }
-
-    /// <summary>Whether the bundled administration single-page application is served.</summary>
-    /// <remarks>
-    /// An API-only deployment turns this off; the static file middleware and the SPA fallback route
-    /// are then not registered at all, which is one fewer surface than serving an empty directory.
-    /// </remarks>
-    public bool ServeAdminSpa { get; set; } = true;
-
-    /// <summary>File served under <c>wwwroot</c> for any SPA route that is neither an API path nor a real file.</summary>
-    [Required]
-    [StringLength(128, MinimumLength = 1)]
-    public string SpaIndexFile { get; set; } = "admin/index.html";
-
-    /// <summary>
-    /// Browser origins allowed to call the administration API (<c>/api/*</c>) cross-origin. Empty by
-    /// default.
-    /// </summary>
-    /// <remarks>
-    /// The bundled console is served by the control plane itself and needs no entry here. Only a
-    /// console hosted elsewhere — a developer's <c>http://localhost:5173</c>, say — does. The SDK
-    /// endpoints under <c>/v1</c> are a different matter: they are called from the customer's own web
-    /// pages, authenticate with a publishable key in a header, never with a cookie, and therefore allow
-    /// any origin regardless of this list.
-    /// </remarks>
-    public IList<string> AdminCorsOrigins { get; } = [];
 
     /// <summary>
     /// Whether the OpenAPI document and Scalar API reference endpoints are exposed outside the

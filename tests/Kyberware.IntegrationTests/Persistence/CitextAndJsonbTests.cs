@@ -200,7 +200,7 @@ public sealed class CitextAndJsonbTests(KyberwareInfrastructureFixture infrastru
             """,
             [
                 domainId,
-                """{"default_language":"sk","product_name":"Example"}""",
+                """{"product_name":"Example"}""",
                 """{"site_name":"Example","type":"website"}""",
             ],
             Ct);
@@ -212,7 +212,8 @@ public sealed class CitextAndJsonbTests(KyberwareInfrastructureFixture infrastru
         Assert.NotNull(config);
         Assert.Equal(tenantId, config.TenantId);
         Assert.Equal(host, config.Host);
-        Assert.Equal("sk", config.DefaultLanguage);
+        Assert.NotNull(config.InterstitialBrandJson);
+        Assert.Contains("\"product_name\"", config.InterstitialBrandJson, StringComparison.Ordinal);
         Assert.NotNull(config.DefaultOg);
         Assert.Equal("Example", config.DefaultOg.SiteName);
     }

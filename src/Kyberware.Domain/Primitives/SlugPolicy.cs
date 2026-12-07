@@ -41,7 +41,9 @@ public static class SlugPolicy
     /// <remarks>
     /// The second group has to match the <c>@control</c> matcher in <c>deploy/Caddyfile</c> and
     /// <c>ingress.controlPaths</c> in the Helm chart. A slug that is accepted here and routed there
-    /// is a short link that answers with the admin console instead of redirecting.
+    /// is a short link that answers with the control plane instead of redirecting. <c>admin</c> stays
+    /// reserved although nothing is served there: a short link at <c>/admin</c> on the link domain would
+    /// look like an administration page.
     /// </remarks>
     public static readonly string[] Reserved =
     [

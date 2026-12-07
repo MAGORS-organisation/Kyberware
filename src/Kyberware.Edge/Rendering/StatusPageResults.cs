@@ -8,7 +8,7 @@ namespace Kyberware.Edge.Rendering;
 /// <para>
 /// They share a base class rather than a helper method because what matters about them is what they
 /// have in common. Each is built from the same chrome, the same branding and the same copy, and each is
-/// constructed from the link domain and the client's language and from nothing else. A status page that
+/// constructed from the link domain and from nothing else. A status page that
 /// could see the link would be a page that could leak whether the link exists.
 /// </para>
 /// <para>
@@ -18,17 +18,11 @@ namespace Kyberware.Edge.Rendering;
 /// </remarks>
 internal abstract class StatusPageResult : HtmlPageResult
 {
-    private readonly string? _language;
     private readonly DomainRuntimeConfig? _domain;
 
     /// <summary>Creates the result.</summary>
-    /// <param name="language">Primary language subtag from the request, or <see langword="null"/>.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    private protected StatusPageResult(string? language, DomainRuntimeConfig? domain)
-    {
-        _language = language;
-        _domain = domain;
-    }
+    private protected StatusPageResult(DomainRuntimeConfig? domain) => _domain = domain;
 
     /// <summary>Class placed on the <c>body</c> element, so the page can be styled and identified.</summary>
     protected abstract string BodyClass { get; }
@@ -52,7 +46,7 @@ internal abstract class StatusPageResult : HtmlPageResult
     /// <inheritdoc />
     protected sealed override string Render(string nonce, InterstitialOptions options)
     {
-        PageStrings strings = PageStrings.For(_language, _domain, options);
+        PageStrings strings = PageStrings.English;
         PageBranding branding = ResolveBranding(options, _domain);
 
         HtmlBuilder html = new(4 * 1024);
@@ -91,7 +85,7 @@ internal abstract class StatusPageResult : HtmlPageResult
 /// <remarks>
 /// <para>
 /// This is the anti-enumeration surface, and the way it is built is the guarantee. The constructor
-/// takes the client's language and the link domain, and there is deliberately no overload that takes a
+/// takes the link domain alone, and there is deliberately no overload that takes a
 /// link, a slug or a tenant: a missing slug, a deactivated link, an expired link with no expiry URL and
 /// a link belonging to a different tenant all reach this type with byte-identical arguments, so they
 /// produce byte-identical markup.
@@ -105,10 +99,9 @@ internal abstract class StatusPageResult : HtmlPageResult
 internal sealed class NotFoundPageResult : StatusPageResult
 {
     /// <summary>Creates the result.</summary>
-    /// <param name="language">Primary language subtag from the request, or <see langword="null"/>.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    internal NotFoundPageResult(string? language, DomainRuntimeConfig? domain)
-        : base(language, domain)
+    internal NotFoundPageResult(DomainRuntimeConfig? domain)
+        : base(domain)
     {
     }
 
@@ -147,10 +140,9 @@ internal sealed class NotFoundPageResult : StatusPageResult
 internal sealed class GonePageResult : StatusPageResult
 {
     /// <summary>Creates the result.</summary>
-    /// <param name="language">Primary language subtag from the request, or <see langword="null"/>.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    internal GonePageResult(string? language, DomainRuntimeConfig? domain)
-        : base(language, domain)
+    internal GonePageResult(DomainRuntimeConfig? domain)
+        : base(domain)
     {
     }
 
@@ -222,11 +214,10 @@ internal sealed class TooManyRequestsPageResult : StatusPageResult
     private readonly TimeSpan? _retryAfter;
 
     /// <summary>Creates the result.</summary>
-    /// <param name="language">Primary language subtag from the request, or <see langword="null"/>.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
     /// <param name="retryAfter">How long the client should wait, when the limiter reports it.</param>
-    internal TooManyRequestsPageResult(string? language, DomainRuntimeConfig? domain, TimeSpan? retryAfter)
-        : base(language, domain) =>
+    internal TooManyRequestsPageResult(DomainRuntimeConfig? domain, TimeSpan? retryAfter)
+        : base(domain) =>
         _retryAfter = retryAfter is { } value && value > TimeSpan.Zero ? value : null;
 
     /// <inheritdoc />

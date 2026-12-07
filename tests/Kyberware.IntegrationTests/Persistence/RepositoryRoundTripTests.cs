@@ -75,7 +75,7 @@ public sealed class RepositoryRoundTripTests(KyberwareInfrastructureFixture infr
                 Host = "WWW." + host.ToUpperInvariant(),
                 IsDefault = true,
                 ConsentModeOverride = "aggregate_only",
-                Branding = """{"default_language":"sk"}""",
+                Branding = """{"product_name":"Example"}""",
             },
             Ct);
 

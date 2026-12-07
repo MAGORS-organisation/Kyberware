@@ -3,7 +3,7 @@
 #
 # Covered:
 #   csharp                 src/** and tests/** (build-mode none: no compiler run needed)
-#   javascript-typescript  sdk/web, src/Kyberware.Admin.Web, tests/load
+#   javascript-typescript  sdk/web, tests/load
 #
 # NOT analysed yet, stated here so nobody assumes otherwise:
 #   Kotlin (sdk/android)   CodeQL analyses Kotlin only through a traced build (`java-kotlin`,

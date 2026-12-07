@@ -12,9 +12,10 @@ namespace Kyberware.Control.Features.Links;
 /// The decision itself comes from <see cref="IRoutingEngine"/> — the very engine the edge runs — so
 /// the simulator can never disagree with production about which rule wins. What this class adds is
 /// the part the engine has no reason to produce on the hot path: a sentence per rule saying why it
-/// matched or why it lost. The predicates are re-evaluated here for that explanation only, using
-/// the same public predicate types the engine uses, and the explanation is never allowed to
-/// contradict the engine's own answer: the winning rule is whichever rule the engine returned.
+/// matched or why it lost. Each condition is checked for that explanation with the engine's own check,
+/// <see cref="RoutingEngine.FirstFailingField"/>, not with a second matcher: the trace compares values
+/// exactly as the edge does (trimmed, blank values skipped, languages by primary subtag) and names the
+/// field the engine stopped on, so it can never contradict <see cref="SimulateResponse.MatchedRuleId"/>.
 /// </para>
 /// <para>
 /// Nothing is written. No click event, no rate-limited resolve, no attribution — which is what makes
@@ -29,7 +30,6 @@ public static class SimulateLink
     /// <summary>Runs the simulation.</summary>
     /// <param name="id">The link identifier, as text because identifiers are 64 bit.</param>
     /// <param name="request">The client to simulate.</param>
-    /// <param name="acceptLanguage">Language of the explanation.</param>
     /// <param name="links">Link storage.</param>
     /// <param name="domains">Domain storage, used to resolve the serving host.</param>
     /// <param name="engine">The routing engine the edge itself runs.</param>
@@ -44,7 +44,6 @@ public static class SimulateLink
     public static async Task<IResult> HandleAsync(
         string id,
         SimulateRequest request,
-        string? acceptLanguage,
         LinkRepository links,
         DomainRepository domains,
         IRoutingEngine engine,
@@ -86,8 +85,8 @@ public static class SimulateLink
             return KyberwareProblem.NotFound("There is no link with that identifier.");
         }
 
-        SimulationVocabulary vocabulary = SimulationVocabulary.ForRequest(acceptLanguage);
-        DateTimeOffset at = request.At ?? timeProvider.GetUtcNow();
+        SimulationVocabulary vocabulary = SimulationVocabulary.English;
+        DateTimeOffset at = EvaluationInstant(request.At, timeProvider);
         ClientContext client = BuildClient(request, classifier, at);
         string clickId = string.IsNullOrWhiteSpace(request.ClickId) ? SampleClickId : request.ClickId.Trim();
 
@@ -126,6 +125,18 @@ public static class SimulateLink
         });
     }
 
+    /// <summary>Picks the instant the rules are evaluated at.</summary>
+    /// <param name="requested">The instant the caller asked for, if any.</param>
+    /// <param name="timeProvider">Clock, for the default.</param>
+    /// <returns>The requested instant, or now when none was given.</returns>
+    /// <remarks>
+    /// The default <see cref="DateTimeOffset"/> counts as none. The engine reads a default
+    /// <see cref="ClientContext.ReceivedAt"/> as "no timestamp" and evaluates time windows at its own
+    /// clock, so explaining the rules at that value would let the trace disagree with the decision.
+    /// </remarks>
+    internal static DateTimeOffset EvaluationInstant(DateTimeOffset? requested, TimeProvider timeProvider) =>
+        requested is { } instant && instant != default ? instant : timeProvider.GetUtcNow();
+
     /// <summary>Builds the client the rules are evaluated against.</summary>
     /// <param name="request">The simulation request.</param>
     /// <param name="classifier">The edge classifier when one is available.</param>
@@ -136,7 +147,7 @@ public static class SimulateLink
     /// happens in Germany" has said what they mean, and a user agent string pasted alongside must not
     /// silently override it.
     /// </remarks>
-    private static ClientContext BuildClient(
+    internal static ClientContext BuildClient(
         SimulateRequest request,
         IClientClassifier? classifier,
         DateTimeOffset at)
@@ -249,9 +260,15 @@ public static class SimulateLink
     /// <param name="at">The instant time windows are evaluated against.</param>
     /// <param name="clickId">The click identifier the A/B bucket is derived from.</param>
     /// <param name="decision">The engine's decision, which settles which rule actually won.</param>
-    /// <param name="words">The vocabulary of the caller's language.</param>
+    /// <param name="words">The vocabulary the explanation is written with.</param>
     /// <returns>One line per rule.</returns>
-    private static List<string> BuildTrace(
+    /// <remarks>
+    /// The walk is the engine's: a rule without an action is skipped, a rule without a condition is the
+    /// default rule and matches, and every other rule is checked with
+    /// <see cref="RoutingEngine.FirstFailingField"/>. The first rule that matches is therefore the rule the
+    /// engine returned, with the same A/B variant.
+    /// </remarks>
+    internal static List<string> BuildTrace(
         IReadOnlyList<RoutingRule> rules,
         ClientContext client,
         DateTimeOffset at,
@@ -334,14 +351,15 @@ public static class SimulateLink
     /// <param name="client">The simulated client.</param>
     /// <param name="at">The instant time windows are evaluated against.</param>
     /// <param name="bucket">The A/B bucket derived from the click identifier.</param>
-    /// <param name="words">The vocabulary of the caller's language.</param>
+    /// <param name="words">The vocabulary the explanation is written with.</param>
     /// <param name="variant">The A/B variant selected, when the condition declares a split.</param>
     /// <returns>The first failing reason, or <see langword="null"/>.</returns>
     /// <remarks>
-    /// The order of the checks mirrors <c>RoutingEngine.Matches</c>, so the reason reported is the
-    /// same one the engine stopped on. A condition field that is set while the client's counterpart
-    /// is unknown never matches — a rule scoped to Slovakia must not fire for a client with no geo
-    /// data — and the explanation says so in as many words.
+    /// Whether the condition holds, and which field failed, is decided by the engine's own check,
+    /// <see cref="RoutingEngine.FirstFailingField"/>; this method only puts the answer into words, so
+    /// the reason reported is the one the engine stopped on. A condition field that is set while the
+    /// client's counterpart is unknown never matches — a rule scoped to Slovakia must not fire for a
+    /// client with no geo data — and the explanation says so in as many words.
     /// </remarks>
     private static string? Explain(
         RuleCondition when,
@@ -351,150 +369,53 @@ public static class SimulateLink
         SimulationVocabulary words,
         out string? variant)
     {
-        variant = null;
+        RuleConditionField failed = RoutingEngine.FirstFailingField(when, client, at, bucket, out variant);
 
-        if (when.Platform is { Length: > 0 } platforms
-            && !Contains(platforms, PlatformName(client.Platform)))
+        return failed switch
         {
-            return SimulationVocabulary.Format(
-                words.ReasonPlatform, PlatformName(client.Platform), Join(platforms));
-        }
-
-        if (when.Country is { Length: > 0 } countries && !Contains(countries, client.Country))
-        {
-            return SimulationVocabulary.Format(
-                words.ReasonCountry, client.Country ?? words.Unknown, Join(countries));
-        }
-
-        if (when.Region is { Length: > 0 } regions && !Contains(regions, client.Region))
-        {
-            return SimulationVocabulary.Format(
-                words.ReasonRegion, client.Region ?? words.Unknown, Join(regions));
-        }
-
-        if (when.Language is { Length: > 0 } languages && !ContainsLanguage(languages, client.Language))
-        {
-            return SimulationVocabulary.Format(
-                words.ReasonLanguage, client.Language ?? words.Unknown, Join(languages));
-        }
-
-        if (when.Channel is { Length: > 0 } channels
-            && !Contains(channels, ChannelNames.From(client.Channel)))
-        {
-            return SimulationVocabulary.Format(
-                words.ReasonChannel, ChannelNames.From(client.Channel), Join(channels));
-        }
-
-        if (when.OsVersion is { } osVersion && !osVersion.Matches(client.OsVersion))
-        {
-            return SimulationVocabulary.Format(words.ReasonOsVersion, client.OsVersion ?? words.Unknown);
-        }
-
-        if (when.AppVersion is { } appVersion && !appVersion.Matches(client.AppVersion))
-        {
-            return SimulationVocabulary.Format(words.ReasonAppVersion, client.AppVersion ?? words.Unknown);
-        }
-
-        if (when.TimeWindow is { } window && !window.Matches(at))
-        {
-            return SimulationVocabulary.Format(
-                words.ReasonTimeWindow, at.ToString("O", CultureInfo.InvariantCulture));
-        }
-
-        if (when.Ab is { Length: > 0 } ab && !TryPickVariant(ab, bucket, out variant))
-        {
-            return SimulationVocabulary.Format(
-                words.ReasonAbBucket, bucket.ToString(CultureInfo.InvariantCulture));
-        }
-
-        return null;
+            RuleConditionField.None => null,
+            RuleConditionField.Platform => SimulationVocabulary.Format(
+                words.ReasonPlatform, PlatformName(client.Platform), Join(when.Platform)),
+            RuleConditionField.Country => SimulationVocabulary.Format(
+                words.ReasonCountry, client.Country ?? words.Unknown, Join(when.Country)),
+            RuleConditionField.Region => SimulationVocabulary.Format(
+                words.ReasonRegion, client.Region ?? words.Unknown, Join(when.Region)),
+            RuleConditionField.Language => SimulationVocabulary.Format(
+                words.ReasonLanguage, client.Language ?? words.Unknown, Join(when.Language)),
+            RuleConditionField.Channel => SimulationVocabulary.Format(
+                words.ReasonChannel, ChannelNames.From(client.Channel), Join(when.Channel)),
+            RuleConditionField.OsVersion => SimulationVocabulary.Format(
+                words.ReasonOsVersion, client.OsVersion ?? words.Unknown),
+            RuleConditionField.AppVersion => SimulationVocabulary.Format(
+                words.ReasonAppVersion, client.AppVersion ?? words.Unknown),
+            RuleConditionField.TimeWindow => SimulationVocabulary.Format(
+                words.ReasonTimeWindow, at.ToString("O", CultureInfo.InvariantCulture)),
+            RuleConditionField.Ab => SimulationVocabulary.Format(
+                words.ReasonAbBucket, bucket.ToString(CultureInfo.InvariantCulture)),
+            _ => throw new System.Diagnostics.UnreachableException(
+                "The routing engine reported a condition field the simulator cannot explain."),
+        };
     }
 
-    /// <summary>Walks the A/B variants as consecutive ranges over 0 to 99.</summary>
-    /// <param name="variants">The declared split.</param>
-    /// <param name="bucket">The bucket derived from the click identifier.</param>
-    /// <param name="variant">The selected variant.</param>
-    /// <returns><see langword="true"/> when the bucket falls inside the declared share.</returns>
-    private static bool TryPickVariant(AbVariant[] variants, short bucket, out string? variant)
+    /// <summary>
+    /// Renders the values a rule accepts as the engine reads them: trimmed, blank values left out.
+    /// </summary>
+    /// <param name="values">The values the rule lists.</param>
+    /// <returns>The values, comma separated, or <c>""</c> when the rule lists only blank values.</returns>
+    private static string Join(string[]? values)
     {
-        int cumulative = 0;
+        List<string> kept = [];
 
-        foreach (AbVariant candidate in variants)
+        foreach (string value in values ?? [])
         {
-            if (candidate is null || candidate.Percent <= 0)
+            if (!string.IsNullOrWhiteSpace(value))
             {
-                continue;
-            }
-
-            cumulative += candidate.Percent;
-
-            if (bucket < cumulative)
-            {
-                variant = candidate.Variant;
-                return true;
+                kept.Add(value.Trim());
             }
         }
 
-        variant = null;
-        return false;
+        return kept.Count == 0 ? "\"\"" : string.Join(", ", kept);
     }
-
-    /// <summary>Membership test with the engine's own semantics: unknown never matches.</summary>
-    /// <param name="candidates">The values the rule accepts.</param>
-    /// <param name="actual">The client's value.</param>
-    /// <returns><see langword="true"/> when the client's value is one of the candidates.</returns>
-    private static bool Contains(string[] candidates, string? actual)
-    {
-        if (string.IsNullOrEmpty(actual))
-        {
-            return false;
-        }
-
-        foreach (string candidate in candidates)
-        {
-            if (string.Equals(candidate, actual, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Language membership, comparing primary subtags.</summary>
-    /// <param name="candidates">The values the rule accepts.</param>
-    /// <param name="actual">The client's language tag.</param>
-    /// <returns><see langword="true"/> when the primary subtags agree.</returns>
-    private static bool ContainsLanguage(string[] candidates, string? actual)
-    {
-        if (string.IsNullOrEmpty(actual))
-        {
-            return false;
-        }
-
-        ReadOnlySpan<char> primary = actual.AsSpan();
-        int dash = primary.IndexOf('-');
-
-        if (dash > 0)
-        {
-            primary = primary[..dash];
-        }
-
-        foreach (string candidate in candidates)
-        {
-            if (primary.Equals(candidate, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Renders a candidate list for a human explanation.</summary>
-    /// <param name="values">The values the rule accepts.</param>
-    /// <returns>The values, comma separated.</returns>
-    private static string Join(string[] values) => string.Join(", ", values);
 
     /// <summary>Canonical lowercase name of a platform, as written in the JSON rule format.</summary>
     /// <param name="platform">The platform.</param>

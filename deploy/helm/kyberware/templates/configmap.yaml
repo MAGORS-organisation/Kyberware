@@ -73,9 +73,6 @@ data:
   {{- range $i, $ip := .Values.edge.config.network.knownProxies }}
   {{- include "kyberware.env" (dict "key" (printf "Kyberware:Control:Network:KnownProxies:%d" $i) "value" $ip) }}
   {{- end }}
-  # The image ships the admin SPA under wwwroot/admin/ (Dockerfile.control); client-side routes
-  # under /admin/ need the SPA fallback to serve that index.
-  {{- include "kyberware.env" (dict "key" "Kyberware:Control:SpaIndexFile" "value" "admin/index.html") }}
   # ---- Kyberware:Identity:Oidc (empty authority = API keys only) ----
   {{- include "kyberware.env" (dict "key" "Kyberware:Identity:Oidc:Authority" "value" .Values.control.config.oidc.authority) }}
   {{- include "kyberware.env" (dict "key" "Kyberware:Identity:Oidc:ClientId" "value" .Values.control.config.oidc.clientId) }}

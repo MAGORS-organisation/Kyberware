@@ -82,7 +82,6 @@ public static class KyberwareTestSettings
 
         settings["Kyberware:Edge:Interstitial:Enabled"] = "true";
         settings["Kyberware:Edge:Interstitial:Branding"] = "Tenant";
-        settings["Kyberware:Edge:Interstitial:DefaultLanguage"] = "en";
 
         settings["Kyberware:Edge:Cache:L1Seconds"] = "30";
         settings["Kyberware:Edge:Cache:L2Minutes"] = "10";
@@ -114,9 +113,6 @@ public static class KyberwareTestSettings
     {
         Dictionary<string, string?> settings = Common(postgres, valkey);
 
-        // No administration bundle is published into the test output, and MapFallback would
-        // otherwise answer every unmatched path with a problem document about a missing index page.
-        settings["Kyberware:Control:ServeAdminSpa"] = "false";
         settings["Kyberware:Control:PublicScheme"] = "https";
         settings["Kyberware:Control:NodeId"] = "0";
 

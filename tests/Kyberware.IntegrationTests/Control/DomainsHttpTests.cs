@@ -35,7 +35,7 @@ public sealed class DomainsHttpTests(KyberwareInfrastructureFixture infrastructu
         using HttpResponseMessage response = await fixture.Key.PostRawAsync(
             client,
             "/api/v1/domains",
-            """{"host": "WWW.Links.Example.COM.", "is_default": true, "default_language": "sk"}""",
+            """{"host": "WWW.Links.Example.COM.", "is_default": true}""",
             Ct);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);

@@ -42,7 +42,6 @@ internal sealed class InterstitialPageResult : HtmlPageResult
     private readonly string _fallbackUrl;
     private readonly FallbackTarget _fallbackTarget;
     private readonly string _displayTarget;
-    private readonly ClientContext _client;
     private readonly DomainRuntimeConfig? _domain;
     private readonly string? _claimCode;
     private readonly string? _consentToken;
@@ -56,7 +55,7 @@ internal sealed class InterstitialPageResult : HtmlPageResult
     /// </param>
     /// <param name="fallbackUrl">The store or web URL, already filtered by <see cref="SafeUrl.Web(string?)"/>.</param>
     /// <param name="fallbackTarget">What the fallback leads to; selects the anchor's label.</param>
-    /// <param name="client">The classified client, supplying the language and the channel.</param>
+    /// <param name="client">The classified client, supplying the channel.</param>
     /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
     /// <param name="claimCode">The one-time code issued for this click, or <see langword="null"/>.</param>
     /// <param name="consentToken">Single-use signed form token for deferred attribution opt-in, or <see langword="null"/>.</param>
@@ -76,7 +75,6 @@ internal sealed class InterstitialPageResult : HtmlPageResult
         _fallbackUrl = fallbackUrl;
         _fallbackTarget = fallbackTarget;
         _displayTarget = Shorten(fallbackUrl);
-        _client = client;
         _domain = domain;
         _claimCode = ClaimCode.IsWellFormed(claimCode) ? claimCode : null;
         _consentToken = string.IsNullOrWhiteSpace(consentToken) ? null : consentToken;
@@ -114,7 +112,7 @@ internal sealed class InterstitialPageResult : HtmlPageResult
     /// <inheritdoc />
     protected override string Render(string nonce, InterstitialOptions options)
     {
-        PageStrings strings = PageStrings.For(_client, _domain, options);
+        PageStrings strings = PageStrings.English;
         PageBranding branding = ResolveBranding(options, _domain);
 
         // The automatic redirect is suppressed inside an in-app webview on purpose. There the whole

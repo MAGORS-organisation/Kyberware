@@ -6,7 +6,7 @@ It does three things:
 - reports Universal Link opens;
 - batches events.
 
-MIT-licensed. Version `1.0.0-a1`, an alpha. iOS 15 or later, Swift 6.
+MIT-licensed. Version `1.0.0-a1-2`, an alpha. iOS 15 or later, Swift 6.
 
 ## Install
 
@@ -14,7 +14,7 @@ Add the package with Swift Package Manager. In Xcode use **File › Add Package 
 the repository URL, or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/MAGORS-organisation/Kyberware", exact: "1.0.0-a1"),
+.package(url: "https://github.com/MAGORS-organisation/Kyberware", exact: "1.0.0-a1-2"),
 ```
 
 Then depend on the product `KyberwareSDK`. The manifest at the repository root builds only the SDK
@@ -78,8 +78,8 @@ after the user has given attribution consent.
 
 ### Universal Links
 
-1. Register the app in the Kyberware console with its Team ID and bundle ID. Kyberware then publishes
-   `/.well-known/apple-app-site-association` on your link domain.
+1. Register the app with `kyberware apps add ios <bundle-id> --team-id <team-id>`. Kyberware then
+   publishes `/.well-known/apple-app-site-association` on your link domain.
 2. Add `applinks:go.example.com` to the app's Associated Domains entitlement.
 
 Apple fetches that file only over HTTPS with a publicly trusted certificate.

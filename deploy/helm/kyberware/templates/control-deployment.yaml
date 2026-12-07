@@ -1,5 +1,5 @@
 {{- /*
-kyberware-control — the control plane: admin console (/admin), API (/api, /v1), Scalar, OpenAPI,
+kyberware-control — the control plane: API (/api, /v1) for the CLI and the SDKs, Scalar, OpenAPI,
 workers (domain verifier, roll-ups, webhook dispatcher, retention). Two pods.
 
 Probes: liveness /healthz (process only), readiness /readyz (gates on PostgreSQL — a control pod

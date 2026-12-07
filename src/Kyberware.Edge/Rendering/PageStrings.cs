@@ -1,18 +1,15 @@
-using Kyberware.Domain.Clients;
-using Kyberware.Domain.Ports;
-
 namespace Kyberware.Edge.Rendering;
 
 /// <summary>
-/// Every user-facing string on every page the edge renders, in the two languages the product ships.
+/// Every user-facing string on every page the edge renders. English is the only language the product
+/// ships.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The strings are compiled constants rather than resource lookups. The pages are on the resolve path,
 /// and a satellite assembly probe plus a <c>ResourceManager</c> lookup per string is measurable there;
 /// more importantly, <c>InvariantGlobalization</c> is on for the whole solution, so culture-driven
-/// resource fallback would not behave the way it appears to. Adding a language means adding a static
-/// instance and a case to <see cref="For(string?, DomainRuntimeConfig?, InterstitialOptions)"/>.
+/// resource fallback would not behave the way it appears to.
 /// </para>
 /// <para>
 /// The copy avoids the second person imperative where the user has no agency ("this link is not
@@ -151,7 +148,7 @@ internal sealed record PageStrings
     /// <summary>Footer label of the privacy link.</summary>
     internal required string PrivacyLabel { get; init; }
 
-    /// <summary>English copy.</summary>
+    /// <summary>The copy every page renders.</summary>
     internal static PageStrings English { get; } = new()
     {
         LanguageTag = "en",
@@ -198,101 +195,4 @@ internal sealed record PageStrings
         SupportLabel = "Support",
         PrivacyLabel = "Privacy",
     };
-
-    /// <summary>Slovak copy.</summary>
-    internal static PageStrings Slovak { get; } = new()
-    {
-        LanguageTag = "sk",
-        InterstitialDocumentTitle = "Pokračujte v aplikácii",
-        InterstitialHeading = "Pokračujte v aplikácii",
-        InterstitialLede = "Tento prehliadač nedokáže otvoriť aplikáciu sám. Použite tlačidlo nižšie a aplikácia sa otvorí na správnej obrazovke.",
-        OpenInApp = "Otvoriť v aplikácii",
-        ContinueToAppStore = "Pokračovať do App Store",
-        ContinueToGooglePlay = "Pokračovať do Google Play",
-        ContinueToStore = "Pokračovať do obchodu",
-        ContinueToWebsite = "Pokračovať na webovú stránku",
-        DestinationLabel = "Cieľ",
-        CountdownRunning = "Ak sa nič nestane, stránka bude o chvíľu pokračovať sama.",
-        CountdownStopped = "Automatické presmerovanie je zastavené. Pokračujte niektorým tlačidlom vyššie.",
-        StopAutoRedirect = "Zastaviť automatické presmerovanie",
-        ClaimCodeHeading = "Váš jednorazový kód",
-        ClaimCodeLede = "Po inštalácii zadajte tento kód v aplikácii, aby sa otvorila obrazovka, na ktorú odkaz smeruje.",
-        ClaimCodeNote = "Kód platí jednu hodinu a dá sa použiť raz.",
-        ClaimCodeAccessiblePrefix = "Kód",
-        ConsentPromptHeading = "Otvoriť túto obrazovku po inštalácii",
-        ConsentPromptBody = "Povoľte atribúciu tohto kliknutia pred otvorením obchodu, aby aplikácia po inštalácii obnovila túto obrazovku.",
-        ConsentPromptSubmit = "Povoliť atribúciu pre tento odkaz",
-        NotFoundDocumentTitle = "Odkaz nie je dostupný",
-        NotFoundHeading = "Tento odkaz nie je dostupný",
-        NotFoundBody = "Adresa, ktorú ste otvorili, na tejto doméne nikam nevedie.",
-        NotFoundHint = "Ak vám odkaz niekto poslal, poproste ho, nech ho pošle znova.",
-        GoneDocumentTitle = "Odkaz bol odstránený",
-        GoneHeading = "Tento odkaz bol odstránený",
-        GoneBody = "Bol vyradený z prevádzky po nahlásení zneužitia. Cieľ sa už neservíruje a táto stránka zámerne nikam nepresmeruje.",
-        GoneRetention = "Odkaz aj hlásenie zostávajú uchované, aby sa rozhodnutie dalo preskúmať. Nič nebolo potichu zmazané.",
-        GoneAppealHeading = "Odvolanie proti rozhodnutiu",
-        GoneAppealBody = "Ak ste tento odkaz vytvorili a myslíte si, že odstránenie je chybné, môžete požiadať o preskúmanie. Uveďte celú adresu, ktorej sa žiadosť týka.",
-        GoneAppealFormLabel = "Otvoriť formulár odvolania",
-        GoneAppealEmailLabel = "Napísať na kontakt pre zneužitie",
-        GoneAppealUnconfigured = "O preskúmanie rozhodnutia požiadajte prevádzkovateľa tejto inštancie.",
-        GoneLegalNote = "Mechanizmus nahlasovania a nápravy podľa článku 16 nariadenia o digitálnych službách.",
-        TooManyDocumentTitle = "Priveľa požiadaviek",
-        TooManyHeading = "Priveľa požiadaviek",
-        TooManyBody = "Táto adresa dostala z vašej siete priveľa požiadaviek za krátky čas a je dočasne obmedzená. So samotným odkazom nie je nič v neporiadku.",
-        TooManyRetryAfterFormat = "Skúste to znova o {0} sekúnd.",
-        TooManyRetryGeneric = "Skúste to znova o chvíľu.",
-        PreviewContinue = "Pokračovať",
-        QrAccessibleNameFormat = "QR kód pre {0}",
-        SupportLabel = "Podpora",
-        PrivacyLabel = "Súkromie",
-    };
-
-    /// <summary>
-    /// Picks the copy for one response: the client's own preference first, the link domain's default
-    /// second, the instance default third, English last.
-    /// </summary>
-    /// <param name="clientLanguage">Primary subtag taken from <c>Accept-Language</c>, lowercase.</param>
-    /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    /// <param name="options">The instance defaults.</param>
-    /// <returns>The copy to render.</returns>
-    internal static PageStrings For(string? clientLanguage, DomainRuntimeConfig? domain, InterstitialOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-
-        return Match(clientLanguage)
-            ?? Match(domain?.DefaultLanguage)
-            ?? Match(options.DefaultLanguage)
-            ?? English;
-    }
-
-    /// <summary>Picks the copy for one response from a classified client.</summary>
-    /// <param name="client">The classified client.</param>
-    /// <param name="domain">The link domain's runtime configuration, when the host is known.</param>
-    /// <param name="options">The instance defaults.</param>
-    /// <returns>The copy to render.</returns>
-    internal static PageStrings For(ClientContext? client, DomainRuntimeConfig? domain, InterstitialOptions options) =>
-        For(client?.Language, domain, options);
-
-    private static PageStrings? Match(string? language)
-    {
-        if (string.IsNullOrWhiteSpace(language))
-        {
-            return null;
-        }
-
-        ReadOnlySpan<char> tag = language.AsSpan().Trim();
-        int separator = tag.IndexOfAny('-', '_');
-
-        if (separator > 0)
-        {
-            tag = tag[..separator];
-        }
-
-        if (tag.Equals("sk", StringComparison.OrdinalIgnoreCase))
-        {
-            return Slovak;
-        }
-
-        return tag.Equals("en", StringComparison.OrdinalIgnoreCase) ? English : null;
-    }
 }

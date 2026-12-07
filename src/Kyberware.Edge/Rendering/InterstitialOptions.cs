@@ -81,11 +81,4 @@ public sealed class InterstitialOptions
     /// The code is only rendered when one is actually present.
     /// </summary>
     public bool ShowClaimCode { get; set; } = true;
-
-    /// <summary>
-    /// Language used when neither the client nor the link domain expresses a usable preference.
-    /// Only <c>en</c> and <c>sk</c> are shipped.
-    /// </summary>
-    [StringLength(8)]
-    public string DefaultLanguage { get; set; } = "en";
 }

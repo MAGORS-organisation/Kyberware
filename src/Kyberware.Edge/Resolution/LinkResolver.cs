@@ -187,7 +187,7 @@ public sealed class LinkResolver
             EdgeLog.NotServed(_logger, "-", NotFoundReasons.UnusableHost);
             Record(started, ResolveOutcomes.NotFound, CacheLevels.None, ClientContext.Empty, DecisionNames.NotFound);
 
-            return InterstitialResults.NotFound(language: null);
+            return InterstitialResults.NotFound();
         }
 
         // The only short circuit in the pipeline, and a deliberate one: a shadow banned prefix is
@@ -197,7 +197,7 @@ public sealed class LinkResolver
             EdgeLog.NotServed(_logger, host, NotFoundReasons.ShadowBanned);
             Record(started, ResolveOutcomes.NotFound, CacheLevels.None, ClientContext.Empty, DecisionNames.NotFound);
 
-            return InterstitialResults.NotFound(language: null);
+            return InterstitialResults.NotFound();
         }
 
         // A slug carrying homoglyphs or characters outside the alphabet cannot name a link, so
@@ -327,7 +327,7 @@ public sealed class LinkResolver
             EdgeLog.NotServed(_logger, "-", NotFoundReasons.UnusableHost);
             Record(started, ResolveOutcomes.NotFound, CacheLevels.None, ClientContext.Empty, DecisionNames.NotFound);
 
-            return InterstitialResults.NotFound(language: null);
+            return InterstitialResults.NotFound();
         }
 
         if (await _guard.IsShadowBannedAsync(networkKey, cancellationToken))
@@ -335,7 +335,7 @@ public sealed class LinkResolver
             EdgeLog.NotServed(_logger, host, NotFoundReasons.ShadowBanned);
             Record(started, ResolveOutcomes.NotFound, CacheLevels.None, ClientContext.Empty, DecisionNames.NotFound);
 
-            return InterstitialResults.NotFound(language: null);
+            return InterstitialResults.NotFound();
         }
 
         if (_tokenCodec is null
@@ -344,7 +344,7 @@ public sealed class LinkResolver
         {
             Record(started, ResolveOutcomes.NotFound, CacheLevels.None, ClientContext.Empty, DecisionNames.NotFound);
 
-            return InterstitialResults.NotFound(language: null);
+            return InterstitialResults.NotFound();
         }
 
         if (ConsentSignalReader.Read(context.Request, now) is { Attribution: false })
@@ -366,7 +366,7 @@ public sealed class LinkResolver
         catch (InvalidDataException)
         {
             Record(started, ResolveOutcomes.NotFound, CacheLevels.None, ClientContext.Empty, DecisionNames.NotFound);
-            return InterstitialResults.NotFound(language: null);
+            return InterstitialResults.NotFound();
         }
 
         TokenValidationResult validation = await _tokenCodec.ValidateOnceAsync(
@@ -383,7 +383,7 @@ public sealed class LinkResolver
             || SlugPolicy.IsReserved(slug))
         {
             Record(started, ResolveOutcomes.NotFound, CacheLevels.None, ClientContext.Empty, DecisionNames.NotFound);
-            return InterstitialResults.NotFound(language: null);
+            return InterstitialResults.NotFound();
         }
 
         LookupResult lookup = await LookupAsync(host, slug, cancellationToken);
@@ -400,7 +400,7 @@ public sealed class LinkResolver
         if (link is null || link.GetServeState(now) != LinkServeState.Servable)
         {
             Record(started, ResolveOutcomes.NotFound, cacheLevel, ClientContext.Empty, DecisionNames.NotFound);
-            return InterstitialResults.NotFound(language: null);
+            return InterstitialResults.NotFound();
         }
 
         ClientContext client = await ClassifyAsync(context, host, now, networkKey, cancellationToken);
@@ -487,7 +487,7 @@ public sealed class LinkResolver
 
         return outcome with
         {
-            Result = InterstitialResults.TooManyRequests(client, domain: null, _guard.ShadowBanWindow),
+            Result = InterstitialResults.TooManyRequests(domain: null, _guard.ShadowBanWindow),
             Metric = ResolveOutcomes.RateLimited,
         };
     }
@@ -688,7 +688,6 @@ public sealed class LinkResolver
             return new ResolveOutcome(
                 InterstitialResults.OgPreview(
                     link,
-                    client,
                     await LoadDomainAsync(host, cancellationToken),
                     ShortLinkUrl.Build(host, slug),
                     RoutingUrlBuilder.BuildWebUrl(decision, link, client, clickId, consent)),
@@ -759,7 +758,7 @@ public sealed class LinkResolver
         string metric,
         CancellationToken cancellationToken) =>
         new(
-            InterstitialResults.Gone(client, await LoadDomainAsync(host, cancellationToken)),
+            InterstitialResults.Gone(await LoadDomainAsync(host, cancellationToken)),
             metric,
             string.Equals(metric, ResolveOutcomes.Blocked, StringComparison.Ordinal) ? DecisionNames.Blocked : DecisionNames.Gone,
             Reason: null);
@@ -905,7 +904,7 @@ public sealed class LinkResolver
     /// stream's <c>decision</c> column, and reaches the client in no form at all.
     /// </remarks>
     private static ResolveOutcome NotServed(ClientContext client, string reason) =>
-        new(InterstitialResults.NotFound(client), ResolveOutcomes.NotFound, DecisionNames.NotFound, reason);
+        new(InterstitialResults.NotFound(), ResolveOutcomes.NotFound, DecisionNames.NotFound, reason);
 
     /// <summary>
     /// Queues the click event without blocking the response.

@@ -228,22 +228,3 @@ public static class VerifyDomain
         });
     }
 }
-
-/// <summary>One recorded verification run.</summary>
-public sealed record DomainVerificationRecord
-{
-    /// <summary>What was checked: <c>dns</c>, <c>tls</c>, <c>aasa</c> or <c>assetlinks</c>.</summary>
-    public required string Kind { get; init; }
-
-    /// <summary>Outcome: <c>ok</c>, <c>warning</c> or <c>failed</c>.</summary>
-    public required string Status { get; init; }
-
-    /// <summary>HTTP status the association file answered with, when a request was made.</summary>
-    public int? HttpStatus { get; init; }
-
-    /// <summary>How many redirects were seen. Any value above zero fails the check.</summary>
-    public required int RedirectCount { get; init; }
-
-    /// <summary>When the run happened.</summary>
-    public required DateTimeOffset CheckedAt { get; init; }
-}
