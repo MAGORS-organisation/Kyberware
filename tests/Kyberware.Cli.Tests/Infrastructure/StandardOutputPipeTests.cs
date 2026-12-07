@@ -53,12 +53,17 @@ public sealed class StandardOutputPipeTests
         Assert.Equal("still open", File.ReadAllText(path));
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void An_invalid_handle_keeps_the_console_stream(int handle)
+    [Fact]
+    public void An_invalid_handle_keeps_the_console_stream()
     {
-        Assert.Null(StandardOutputPipe.TryOpen(handle));
+        Assert.Null(StandardOutputPipe.TryOpen(-1));
+    }
+
+    [Fact]
+    public void On_windows_the_null_handle_keeps_the_console_stream()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "On Linux and macOS handle 0 is standard input, a valid descriptor.");
+        Assert.Null(StandardOutputPipe.TryOpen(0));
     }
 
     [Fact]

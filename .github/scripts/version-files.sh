@@ -12,7 +12,7 @@
 # ("Version files agree", with the release of Directory.Build.props). It prints one
 # `::error file=<file>::<text>` line per failed rule and exits 1 when any rule failed, 2 on a usage error.
 #
-# Rule kinds: a fixed line (`grep -qxF` after a trailing CR is removed), and pins: every occurrence of a form
+# Rule kinds: a fixed line (`grep -xF` after a trailing CR is removed), and pins: every occurrence of a form
 # (extracted with `grep -oE`) carries exactly the release, compared as a string, and the form occurs at least once.
 # JSON is read with `node -p` (Node.js is on the GitHub runners; jq and python3 are not everywhere).
 # =============================================================================
@@ -53,10 +53,11 @@ present() {
   return 1
 }
 
-# line <file> <text>: the file has this exact line.
+# line <file> <text>: the file has this exact line. grep reads the whole file (no -q): with pipefail, an early grep
+# exit would end sed with a broken pipe and fail the rule although the line is there.
 line() {
   present "$1" || return 0
-  if ! sed 's/\r$//' "$1" | grep -qxF -- "$2"; then
+  if ! sed 's/\r$//' "$1" | grep -xF -- "$2" > /dev/null; then
     fail "$1" "the line '$2' is missing"
   fi
 }
