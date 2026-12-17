@@ -24,6 +24,12 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
 
 ### Changed
 
+- **Helm chart, bundled evaluation mode:** `values.yaml` pins the Bitnami PostgreSQL and Valkey
+  images by digest (PostgreSQL 18.7.0, Valkey 9.2.2) instead of the floating tag `latest`. A new
+  major version behind `latest` can no longer reach an existing bundled install. Bitnami publishes
+  no PostgreSQL 19 image, so the bundled mode stays on PostgreSQL 18. External PostgreSQL 19 stays
+  the recommendation. The Helm chart workflow fails when a bundled image renders without a digest.
+
 ### Fixed
 
 ### Removed
