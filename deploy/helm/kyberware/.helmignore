@@ -10,6 +10,8 @@ CLAUDE-SECURITY-*/
 *.tmp
 *.orig
 *~
-*.tgz
+# Only archives in the chart root. A pattern without a slash also matches charts/*.tgz,
+# and Helm then loads the chart without its dependencies (postgresql, valkey).
+/*.tgz
 .vscode/
 .idea/
