@@ -1,7 +1,6 @@
 # Patterns to ignore when building Helm packages.
 CLAUDE-SECURITY-*
 CLAUDE-SECURITY-*/
-**/CLAUDE-SECURITY-*
 .DS_Store
 .git/
 .gitignore
