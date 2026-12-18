@@ -124,7 +124,6 @@ public sealed partial class DomainVerificationWorker : LeaderElectedBackgroundSe
         ITenantContext tenants = scope.ServiceProvider.GetRequiredService<ITenantContext>();
         DomainRepository domains = scope.ServiceProvider.GetRequiredService<DomainRepository>();
         DomainVerificationService verifier = scope.ServiceProvider.GetRequiredService<DomainVerificationService>();
-        IWebhookOutbox outbox = scope.ServiceProvider.GetRequiredService<IWebhookOutbox>();
 
         List<LinkDomain> registered = await ListDomainsAsync(db, options.MaxDomainsPerRun, cancellationToken);
 
@@ -147,29 +146,28 @@ public sealed partial class DomainVerificationWorker : LeaderElectedBackgroundSe
 
             DomainVerificationRun run = await verifier.VerifyAsync(domain, cancellationToken);
 
-            foreach (DomainVerification record in run.Runs)
-            {
-                _ = await domains.RecordVerificationAsync(record, cancellationToken);
-            }
-
             checkedDomains++;
 
-            if (run.Response.Ok)
+            OutboxEvent? failure = null;
+
+            if (!run.Response.Ok)
             {
-                continue;
+                failing++;
+
+                bool takeoverRisk = options.ReportUnresolvableAsTakeoverRisk && LooksLikeTakeover(servedBefore, run.Response);
+
+                if (takeoverRisk)
+                {
+                    takeoverRisks++;
+                    LogTakeoverRisk(_logger, domain.Host, domain.LastVerifiedAt);
+                }
+
+                failure = FailureEvent(domain, run.Response, takeoverRisk, Clock.GetUtcNow());
             }
 
-            failing++;
-
-            bool takeoverRisk = options.ReportUnresolvableAsTakeoverRisk && LooksLikeTakeover(servedBefore, run.Response);
-
-            if (takeoverRisk)
-            {
-                takeoverRisks++;
-                LogTakeoverRisk(_logger, domain.Host, domain.LastVerifiedAt);
-            }
-
-            await AnnounceAsync(domain, run.Response, takeoverRisk, outbox, Clock.GetUtcNow(), cancellationToken);
+            // The checks above made the outbound requests; what they found is recorded together
+            // with the event that announces a failure.
+            await domains.RecordVerificationRunAsync(domain.Id, run.Runs, failure, cancellationToken);
         }
 
         Metrics.Items(Job, "domain", checkedDomains);
@@ -243,20 +241,17 @@ public sealed partial class DomainVerificationWorker : LeaderElectedBackgroundSe
         return false;
     }
 
-    /// <summary>Puts <c>domain.verification_failed</c> on the webhook outbox.</summary>
+    /// <summary>Builds the <c>domain.verification_failed</c> event.</summary>
     /// <param name="domain">The domain that failed.</param>
     /// <param name="response">What the verification found.</param>
     /// <param name="takeoverRisk">Whether the failure looks like a subdomain takeover.</param>
-    /// <param name="outbox">Transactional webhook outbox.</param>
     /// <param name="now">The current instant, from the injected clock.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    private static async Task AnnounceAsync(
+    /// <returns>The event, for the outbox.</returns>
+    private static OutboxEvent FailureEvent(
         LinkDomain domain,
         DomainVerificationResponse response,
         bool takeoverRisk,
-        IWebhookOutbox outbox,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
+        DateTimeOffset now)
     {
         Dictionary<string, string> data = new(StringComparer.Ordinal)
         {
@@ -281,11 +276,7 @@ public sealed partial class DomainVerificationWorker : LeaderElectedBackgroundSe
             now,
             new ReadOnlyDictionary<string, string>(data));
 
-        await outbox.EnqueueAsync(
-            domain.TenantId,
-            WebhookEventTypes.DomainVerificationFailed,
-            payload,
-            cancellationToken);
+        return new OutboxEvent(WebhookEventTypes.DomainVerificationFailed, payload);
     }
 
     /// <summary>Lists the domains to verify, least recently verified first.</summary>
