@@ -212,6 +212,19 @@ public interface IAttributionStore
     /// <returns>The link, or <see langword="null"/> when it does not exist in this tenant.</returns>
     Task<AttributedLink?> FindLinkAsync(long linkId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Reads the most restrictive consent mode override among the custom domains of a tenant.
+    /// </summary>
+    /// <remarks>
+    /// Used when a click identifier must be judged before its link, and so its domain, is known:
+    /// if any domain of the tenant could forbid the linkage, the identifier is not stored.
+    /// </remarks>
+    /// <param name="tenantId">The tenant that owns the domains.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The most restrictive override, or <see langword="null"/> when no domain of the
+    /// tenant has one. An unreadable override counts as <see cref="ConsentMode.Off"/>.</returns>
+    Task<ConsentMode?> GetStrictestDomainConsentModeAsync(Guid tenantId, CancellationToken cancellationToken);
+
     /// <summary>Resolves the URL reported by a <c>link_open</c> event to one of this tenant's links.</summary>
     /// <param name="host">Normalized host.</param>
     /// <param name="slug">Normalized slug.</param>

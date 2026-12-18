@@ -53,6 +53,21 @@ internal sealed class FakeAttributionStore : IAttributionStore
         }
     }
 
+    private readonly List<(Guid TenantId, ConsentMode Mode)> _domainConsentOverrides = [];
+
+    /// <summary>Registers a custom domain of <paramref name="tenantId"/> with a consent mode override.</summary>
+    internal void AddDomainConsentOverride(Guid tenantId, ConsentMode mode) =>
+        _domainConsentOverrides.Add((tenantId, mode));
+
+    public Task<ConsentMode?> GetStrictestDomainConsentModeAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        ConsentMode[] modes = [.. _domainConsentOverrides
+            .Where(entry => entry.TenantId == tenantId)
+            .Select(entry => entry.Mode)];
+
+        return Task.FromResult<ConsentMode?>(modes.Length == 0 ? null : modes.Min());
+    }
+
     internal void AddClaimCode(ClaimCodeRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);

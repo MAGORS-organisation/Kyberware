@@ -34,6 +34,9 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
   clicked link's custom domain forbids click-to-install matching. Before, the referrer stayed on
   the installation record after the match was refused. A call for an installation that already
   has an attribution no longer stores the referrer of that call.
+- `/v1/login-hints` no longer stores a login hint for a click that is not yet recorded when the
+  request has no `url` and a custom domain of the tenant has a stricter consent mode override.
+  The response is `accepted: false`. Tenants without such a domain see no change.
 
 ## [1.0.0-a1] - 2026-12-18
 
