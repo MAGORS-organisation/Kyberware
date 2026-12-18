@@ -307,6 +307,59 @@ public sealed class RepositoryRoundTripTests(KyberwareInfrastructureFixture infr
     }
 
     [RequiresDockerFact]
+    public async Task DomainRepository_AFailedRun_IsRecordedWithItsEvent()
+    {
+        (Guid tenantId, Guid domainId) = await SeedDomainAsync("domain-run");
+
+        await using ControlPlaneScope scope = ControlPlaneScope.Open(Database, tenantId);
+        WebhookSubscription subscription = await AddFailureSubscriptionAsync(scope, tenantId);
+
+        await scope.Resolve<DomainRepository>().RecordVerificationRunAsync(
+            domainId,
+            [FailedTlsCheck(domainId)],
+            FailureEvent(),
+            Ct);
+
+        Assert.Equal(1L, await VerificationCountAsync(domainId));
+        Assert.Equal(
+            1L,
+            await Sql.ScalarAsync<long>(
+                Database.DataSource,
+                "SELECT count(*) FROM webhook_deliveries WHERE subscription_id = $1 AND event_type = 'domain.verification_failed'",
+                [subscription.Id],
+                Ct));
+    }
+
+    [RequiresDockerFact]
+    public async Task DomainRepository_AFailedRunWhoseOutboxRowIsRefused_RecordsNothing()
+    {
+        (Guid tenantId, Guid domainId) = await SeedDomainAsync("domain-run-atomic");
+
+        await using ControlPlaneScope scope = ControlPlaneScope.Open(Database, tenantId);
+        WebhookSubscription subscription = await AddFailureSubscriptionAsync(scope, tenantId);
+
+        await using (await OutboxRefusal.BeginAsync(Database.DataSource, subscription.Id, Ct))
+        {
+            _ = await Assert.ThrowsAnyAsync<DbUpdateException>(
+                () => scope.Resolve<DomainRepository>().RecordVerificationRunAsync(
+                    domainId,
+                    [FailedTlsCheck(domainId)],
+                    FailureEvent(),
+                    Ct));
+        }
+
+        // The pass and the event that announces its failure commit together or not at all: a
+        // recorded failure nobody was told about is the outcome the outbox exists to prevent.
+        Assert.Equal(0L, await VerificationCountAsync(domainId));
+        Assert.Null(
+            await Sql.ScalarAsync<DateTime?>(
+                Database.DataSource,
+                "SELECT last_verified_at FROM domains WHERE id = $1",
+                [domainId],
+                Ct));
+    }
+
+    [RequiresDockerFact]
     public async Task AbuseRepository_RecordsAReportAndQuarantinesTheLink()
     {
         string host = TestSeed.UniqueHost("abuse-rt");
@@ -577,4 +630,45 @@ public sealed class RepositoryRoundTripTests(KyberwareInfrastructureFixture infr
                 [tenantId],
                 Ct));
     }
+
+    private static DomainVerification FailedTlsCheck(Guid domainId) => new()
+    {
+        DomainId = domainId,
+        Kind = "tls",
+        Status = "failed",
+        HttpStatus = null,
+        RedirectCount = 0,
+        Issues = "[]",
+    };
+
+    private static OutboxEvent FailureEvent() =>
+        new("domain.verification_failed", """{"event": "domain.verification_failed"}""");
+
+    private static async Task<WebhookSubscription> AddFailureSubscriptionAsync(ControlPlaneScope scope, Guid tenantId) =>
+        await scope.Resolve<WebhookRepository>().AddSubscriptionAsync(
+            new WebhookSubscription
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                Url = "https://example.com/hooks/domains",
+                SecretEncrypted = [1, 2, 3],
+                EventTypes = ["domain.verification_failed"],
+                IsActive = true,
+                CreatedAt = DateTimeOffset.UtcNow,
+            },
+            Ct);
+
+    private async Task<(Guid TenantId, Guid DomainId)> SeedDomainAsync(string name)
+    {
+        Guid tenantId = await TestSeed.TenantAsync(Database, name, cancellationToken: Ct);
+        Guid domainId = await TestSeed.DomainAsync(Database, tenantId, TestSeed.UniqueHost(name), cancellationToken: Ct);
+        return (tenantId, domainId);
+    }
+
+    private Task<long> VerificationCountAsync(Guid domainId) =>
+        Sql.ScalarAsync<long>(
+            Database.DataSource,
+            "SELECT count(*) FROM domain_verifications WHERE domain_id = $1",
+            [domainId],
+            Ct);
 }
