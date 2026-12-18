@@ -39,7 +39,6 @@ public sealed class ResolveInstallTests : IDisposable
 
     private readonly FakeAttributionStore _store = new();
     private readonly FakeClickLookup _clicks = new();
-    private readonly RecordingOutbox _outbox = new();
     private readonly AttributionMetrics _metrics = new(meterFactory: null);
     private readonly ControlTestClock _clock = new(Now);
     private readonly ClickIdCodec _clickIds = new(
@@ -98,9 +97,10 @@ public sealed class ResolveInstallTests : IDisposable
             clickedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
             evidence[AttributionEvidence.ClickOccurredAtKey]);
 
-        // The webhook that tells the tenant's systems about it.
-        Assert.Single(_outbox.Events);
-        Assert.Equal(WebhookEvents.AttributionCreated, _outbox.Events[0].EventType);
+        // The webhook that tells the tenant's systems about it, written in the same transaction
+        // as the attribution.
+        Assert.Single(_store.OutboxEvents);
+        Assert.Equal(WebhookEvents.AttributionCreated, _store.OutboxEvents[0].EventType);
     }
 
     [Fact]
@@ -249,7 +249,7 @@ public sealed class ResolveInstallTests : IDisposable
 
         Assert.Single(_store.Attributions);
         Assert.Single(_store.Installs);
-        Assert.Single(_outbox.Events);
+        Assert.Single(_store.OutboxEvents);
 
         // The answer is the stored decision, byte for byte — including the parameters, which come
         // from the link and never from what the caller presented.
@@ -293,7 +293,7 @@ public sealed class ResolveInstallTests : IDisposable
         Assert.Equal(clickId, evidence["refused_click_id"]);
 
         // Only the winner is announced.
-        Assert.Single(_outbox.Events);
+        Assert.Single(_store.OutboxEvents);
     }
 
     [Fact]
@@ -824,7 +824,6 @@ public sealed class ResolveInstallTests : IDisposable
             claimCodes,
             loginKeys,
             new IpHasher("unit-test-ip-hash-secret-0123456789"u8.ToArray(), TimeSpan.FromHours(24)),
-            _outbox,
             _metrics,
             _clock,
             options,
@@ -887,19 +886,5 @@ public sealed class ResolveInstallTests : IDisposable
         Assert.NotNull(values);
 
         return values;
-    }
-
-    /// <summary>Captures what was put on the webhook outbox.</summary>
-    private sealed class RecordingOutbox : IWebhookOutbox
-    {
-        private readonly List<(Guid TenantId, string EventType, string PayloadJson)> _events = [];
-
-        internal List<(Guid TenantId, string EventType, string PayloadJson)> Events => _events;
-
-        public Task EnqueueAsync(Guid tenantId, string eventType, string payloadJson, CancellationToken ct)
-        {
-            _events.Add((tenantId, eventType, payloadJson));
-            return Task.CompletedTask;
-        }
     }
 }

@@ -140,36 +140,34 @@ public interface IAttributionStore
     Task<AttributionWriteResult> TryUpgradeNoneAttributionAsync(AttributionRecord replacement, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Atomically creates an attribution, optionally consumes its claim code, and prepares its
-    /// outbox webhook deliveries inside a single transaction when supported by the store.
+    /// Atomically creates an attribution, optionally consumes its claim code, and writes its
+    /// outbox webhook deliveries inside the same transaction.
     /// </summary>
-    async Task<AttributionCommitResult> TryCreateAttributionAtomicAsync(
+    /// <remarks>
+    /// There is deliberately no default implementation: a store that cannot write the outbox in
+    /// the attribution transaction must not compile, because no caller announces an attribution
+    /// after the commit.
+    /// </remarks>
+    Task<AttributionCommitResult> TryCreateAttributionAtomicAsync(
         AttributionRecord record,
         ClaimCodeRecord? claimCode,
         string eventType,
         DateTimeOffset now,
         Func<AttributionRecord, string>? buildOutboxPayloadJson,
-        CancellationToken cancellationToken)
-    {
-        AttributionWriteResult write = await TryCreateAttributionAsync(record, cancellationToken).ConfigureAwait(false);
-        return new AttributionCommitResult(write, OutboxPersisted: false, ClaimCodeConsumed: false);
-    }
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Atomically upgrades a stored <c>none</c> attribution, optionally consumes its claim code,
-    /// and prepares its outbox webhook deliveries inside a single transaction when supported.
+    /// and writes its outbox webhook deliveries inside the same transaction.
     /// </summary>
-    async Task<AttributionCommitResult> TryUpgradeNoneAttributionAtomicAsync(
+    /// <remarks>No default implementation, for the reason given on <see cref="TryCreateAttributionAtomicAsync"/>.</remarks>
+    Task<AttributionCommitResult> TryUpgradeNoneAttributionAtomicAsync(
         AttributionRecord replacement,
         ClaimCodeRecord? claimCode,
         string eventType,
         DateTimeOffset now,
         Func<AttributionRecord, string>? buildOutboxPayloadJson,
-        CancellationToken cancellationToken)
-    {
-        AttributionWriteResult write = await TryUpgradeNoneAttributionAsync(replacement, cancellationToken).ConfigureAwait(false);
-        return new AttributionCommitResult(write, OutboxPersisted: false, ClaimCodeConsumed: false);
-    }
+        CancellationToken cancellationToken);
 
     /// <summary>Finds an outstanding claim code by the keyed hash of the code.</summary>
     /// <param name="codeHash">Hash of the normalized code.</param>

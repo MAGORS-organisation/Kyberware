@@ -5,15 +5,17 @@ using Microsoft.Extensions.Options;
 namespace Kyberware.Persistence.Repositories;
 
 /// <summary>
-/// Reads and writes webhook subscriptions and their delivery queue, and serves as the
-/// transactional outbox behind <see cref="IWebhookOutbox"/>.
+/// Reads and writes webhook subscriptions and their delivery queue (the transactional outbox).
 /// </summary>
 /// <remarks>
 /// The outbox is a table rather than a queue for one reason: a postback must not be promised for an
-/// event whose transaction later rolls back. Writing the delivery row in the same transaction as
-/// the change that caused it makes the two atomic, and the worker picks it up afterwards.
+/// event whose transaction later rolls back. A producer builds the rows with
+/// <see cref="PrepareDeliveriesAsync"/> and saves them in the same transaction as the change that
+/// caused them, so the two are atomic, and the worker picks them up afterwards. There is
+/// deliberately no method that enqueues an event on its own: it would commit separately from the
+/// state change.
 /// </remarks>
-public sealed class WebhookRepository : IWebhookOutbox, IWebhookReplayStore
+public sealed class WebhookRepository : IWebhookReplayStore
 {
     /// <summary>Delivery state of a row waiting to be sent.</summary>
     public const string PendingStatus = "pending";
@@ -102,43 +104,6 @@ public sealed class WebhookRepository : IWebhookOutbox, IWebhookReplayStore
         return true;
     }
 
-    /// <inheritdoc />
-    /// <remarks>
-    /// One delivery row per matching subscription. The payload is stored as given, because the
-    /// signature covers these exact bytes and a retry has to send them again unchanged.
-    /// </remarks>
-    public async Task EnqueueAsync(
-        Guid tenantId,
-        string eventType,
-        string payloadJson,
-        CancellationToken ct)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(eventType);
-        ArgumentException.ThrowIfNullOrWhiteSpace(payloadJson);
-
-        // The port takes the tenant as an argument because an event can be produced by a worker
-        // iterating tenants, so the ambient tenant is not necessarily the subject of the event.
-        using CrossTenantScope scope = _db.BeginCrossTenantScope(
-            "the outbox is written for the tenant named by the event, not by the ambient scope");
-
-        List<WebhookDelivery> deliveries = await PrepareDeliveriesAsync(
-            _db,
-            tenantId,
-            eventType,
-            payloadJson,
-            _timeProvider.GetUtcNow(),
-            ct);
-
-        if (deliveries.Count == 0)
-        {
-            return;
-        }
-
-        _db.WebhookDeliveries.AddRange(deliveries);
-
-        await _db.SaveChangesAsync(ct);
-    }
-
     /// <summary>
     /// Builds one pending delivery per active subscription of the tenant that asked for the event
     /// type, without adding them to the context or saving them.
@@ -151,7 +116,7 @@ public sealed class WebhookRepository : IWebhookOutbox, IWebhookReplayStore
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The delivery rows, possibly none.</returns>
     /// <remarks>
-    /// Separate from <see cref="EnqueueAsync"/> so that a repository or store can write the rows in the
+    /// The rows are returned, not saved, so that a repository or store writes them in the
     /// transaction of the change that caused the event, which is what makes the outbox an outbox: a
     /// postback is never promised for a change that rolled back.
     /// </remarks>

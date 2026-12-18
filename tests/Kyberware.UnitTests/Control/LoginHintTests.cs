@@ -47,7 +47,6 @@ public sealed class LoginHintTests : IDisposable
     private readonly FakeAttributionStore _store = new();
     private readonly FakeClickLookup _clicks = new();
     private readonly InMemoryLoginHintStore _hints = new();
-    private readonly RecordingOutbox _outbox = new();
     private readonly AttributionMetrics _metrics = new(meterFactory: null);
     private readonly ControlTestClock _clock = new(Now);
     private readonly ClickIdCodec _clickIds = new(
@@ -443,7 +442,6 @@ public sealed class LoginHintTests : IDisposable
             claimCodes,
             _loginKeys,
             _ipHasher,
-            _outbox,
             _metrics,
             _clock,
             opt,
@@ -548,12 +546,6 @@ public sealed class LoginHintTests : IDisposable
             string? osFamily,
             CancellationToken ct) =>
             throw new InvalidOperationException("FindCandidatesAsync should not be called when an indexed S2 login hint exists.");
-    }
-
-    private sealed class RecordingOutbox : IWebhookOutbox
-    {
-        public Task EnqueueAsync(Guid tenantId, string eventType, string payloadJson, CancellationToken ct) =>
-            Task.CompletedTask;
     }
 
     private sealed class StaticOptionsMonitor<T>(T value) : IOptionsMonitor<T>
