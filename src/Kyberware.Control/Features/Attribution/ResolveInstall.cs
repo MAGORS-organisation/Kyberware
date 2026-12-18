@@ -233,10 +233,11 @@ public sealed partial class ResolveInstall
 
         AttributionRecord? stored = await _store.FindAttributionByInstallAsync(install.Id, cancellationToken);
 
-        // A decision already exists, so this call re-reads it instead of making a new one.
+        // A decision already exists, so this call re-reads it instead of making a new one. The
+        // referrer of this call is no evidence of that decision, and no domain check covers it, so
+        // it is not stored.
         if (stored is not null && !string.Equals(stored.MatchType, MatchTypeNames.None, StringComparison.Ordinal))
         {
-            await KeepReferrerAsync(install, consentedReferrer, cancellationToken);
             return new ResolveOutcome(await RespondAsync(stored, cancellationToken), ClaimCodeError: null);
         }
 

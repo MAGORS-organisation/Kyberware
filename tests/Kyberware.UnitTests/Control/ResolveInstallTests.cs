@@ -371,6 +371,55 @@ public sealed class ResolveInstallTests : IDisposable
     }
 
     [Fact]
+    public async Task Resolve_WhenAlreadyAttributed_DoesNotStoreALaterReferrer()
+    {
+        DateTimeOffset clickedAt = Now.AddMinutes(-3);
+        string claimedClickId = _clickIds.New(clickedAt);
+        _clicks.Add(Click(claimedClickId, clickedAt));
+        _store.AddLink(new AttributedLink(
+            Id: 77,
+            TenantId: Tenant,
+            DeeplinkPath: "/open",
+            Campaign: "spring",
+            Title: "Open",
+            Parameters: ReadOnlyDictionary<string, string>.Empty));
+
+        ClaimCodeCredential credential = _claimCodeGenerator.Create();
+        _store.AddClaimCode(new ClaimCodeRecord
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Tenant,
+            CodeHash = credential.Hash,
+            ClickId = claimedClickId,
+            LinkId = 77,
+            ExpiresAt = Now.AddMinutes(30),
+            CreatedAt = Now,
+        });
+
+        ResolveOutcome first = await ResolveAsync(Request(installId: "install-twice", claimCode: credential.Code));
+        Assert.True(first.Response!.Matched);
+
+        // A later call reports a referrer for a click on a domain that forbids the linkage. The
+        // decision is already final, so this referrer is no evidence of it and has no basis to stay.
+        DateTimeOffset laterAt = Now.AddMinutes(-2);
+        string laterClickId = _clickIds.New(laterAt);
+        _clicks.Add(Click(laterClickId, laterAt) with { LinkId = 88 });
+        _store.AddLink(new AttributedLink(
+            Id: 88,
+            TenantId: Tenant,
+            DeeplinkPath: "/eu-only",
+            Campaign: "eu",
+            Title: "EU",
+            Parameters: ReadOnlyDictionary<string, string>.Empty,
+            DomainConsentMode: ConsentMode.AggregateOnly));
+
+        _ = await ResolveAsync(Request(installId: "install-twice", referrer: Referrer(laterClickId)));
+
+        Install install = Assert.Single(_store.Installs);
+        Assert.Null(install.RawReferrer);
+    }
+
+    [Fact]
     public async Task Resolve_WhenInstallReferrerMatchesWithConsent_KeepsTheReferrer()
     {
         DateTimeOffset clickedAt = Now.AddMinutes(-4);

@@ -32,7 +32,8 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
 
 - `/v1/resolve` no longer stores the install referrer when the consent mode override of the
   clicked link's custom domain forbids click-to-install matching. Before, the referrer stayed on
-  the installation record after the match was refused.
+  the installation record after the match was refused. A call for an installation that already
+  has an attribution no longer stores the referrer of that call.
 
 ## [1.0.0-a1] - 2026-12-18
 
