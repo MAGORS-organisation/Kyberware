@@ -29,14 +29,14 @@ public sealed class WebhookOptions
     /// How many times one delivery is attempted before it is dead lettered.
     /// </summary>
     [Range(1, 32)]
-    public int MaxAttempts { get; set; } = 6;
+    public int MaxAttempts { get; set; } = 8;
 
     /// <summary>Base of the exponential backoff, in seconds.</summary>
     /// <remarks>
     /// Attempt <c>n</c> waits <c>BaseDelaySeconds * 2^(n-1)</c>, capped at
-    /// <see cref="MaxDelaySeconds"/> and then spread by jitter. With 6 attempts that is 5 s, 10 s,
-    /// 20 s, 40 s and 80 s (155 s, about 2.6 minutes); Control's <c>appsettings.json</c> raises
-    /// <see cref="MaxAttempts"/> to 8 (635 s, about 10.6 minutes).
+    /// <see cref="MaxDelaySeconds"/> and then spread by jitter. With 8 attempts that is 5 s, 10 s,
+    /// 20 s, 40 s, 80 s, 160 s and 320 s (635 s, about 10.6 minutes). Control's
+    /// <c>appsettings.json</c> sets the same values; <c>WebhookOptionsTests</c> keeps the two equal.
     /// </remarks>
     [Range(1, 3600)]
     public int BaseDelaySeconds { get; set; } = 5;
