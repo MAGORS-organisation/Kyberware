@@ -118,12 +118,6 @@ public static class KyberwarePersistenceServiceCollectionExtensions
         services.TryAddScoped<IPrivacyErasureStore, PrivacyErasureStore>();
         services.TryAddScoped<IdempotencyStore>();
 
-        // The outbox is a persistence concern: enqueueing a delivery is a row, and it has to join
-        // the transaction that produced the event. TryAdd, so a deployment that ships a different
-        // transport can register its own before calling this.
-        services.TryAddScoped<IWebhookOutbox>(
-            provider => provider.GetRequiredService<WebhookRepository>());
-
         // Singleton: it holds a claimed block of counter values in memory and hands them out
         // without a round trip. It opens its own scopes for the rare refill.
         services.TryAddSingleton<SlugSequenceAllocator>();

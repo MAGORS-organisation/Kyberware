@@ -410,7 +410,16 @@ public sealed class RepositoryRoundTripTests(KyberwareInfrastructureFixture infr
 
         Assert.NotEqual(Guid.Empty, subscription.Id);
 
-        await webhooks.EnqueueAsync(tenantId, "link.created", """{"id":"1"}""", Ct);
+        // A producer prepares the rows and saves them with its own change, in one transaction.
+        List<WebhookDelivery> prepared = await WebhookRepository.PrepareDeliveriesAsync(
+            scope.Db,
+            tenantId,
+            "link.created",
+            """{"id":"1"}""",
+            DateTimeOffset.UtcNow,
+            Ct);
+        scope.Db.WebhookDeliveries.AddRange(prepared);
+        _ = await scope.Db.SaveChangesAsync(Ct);
 
         IReadOnlyList<WebhookDelivery> deliveries = await webhooks.ListDeliveriesAsync(null, 10, Ct);
 
