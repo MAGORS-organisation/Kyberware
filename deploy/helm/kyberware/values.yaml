@@ -149,10 +149,19 @@ externalPostgres:
 #   primary  <release>-postgresql-primary   (architecture: replication) / <release>-postgresql
 #   read     <release>-postgresql-read       (only with architecture: replication)
 # The Bitnami image ships citext but not pg_partman (fallback maintenance applies, see above).
+# Version: the bundled image is PostgreSQL 18, not the recommended 19. Bitnami publishes no
+# PostgreSQL 19 image.
+# The subchart sets the floating tag `latest`. image.digest pins the image and overrides that tag:
+# a new major version behind `latest` cannot start on an existing data directory. To move the pin,
+# read the index digest with `docker buildx imagetools inspect bitnami/postgresql:latest`, check
+# its PostgreSQL version first, and let the Helm chart workflow install it.
 # Everything under this key is passed to the subchart verbatim; see its own values for more.
 postgresql:
   enabled: false
   architecture: replication
+  image:
+    # bitnami/postgresql:latest on 2026-12-17: PostgreSQL 18.7.0, multi-arch index (amd64, arm64).
+    digest: sha256:ba3a722cc92ac9117df59b3253734667e805fab90b01f4df50368f7964d44567
   auth:
     username: kyberware
     database: kyberware
@@ -195,9 +204,16 @@ externalValkey:
 
 # ... or bundled (evaluation only: bitnami/valkey subchart). Derived host:
 #   <release>-valkey-primary:6379
+# Version: the bundled image is Valkey 9. Compose and CI test Valkey 8 only.
+# The subchart sets the floating tag `latest`. image.digest pins the image and overrides that tag.
+# To move the pin, read the index digest with `docker buildx imagetools inspect bitnami/valkey:latest`
+# and check its Valkey version first.
 valkey:
   enabled: false
   architecture: standalone
+  image:
+    # bitnami/valkey:latest on 2026-12-17: Valkey 9.2.2, multi-arch index (amd64, arm64).
+    digest: sha256:67111b663b484d6bc540890084215bc970ac0e7a9aa8f1c80cc6c26dd63df859
   auth:
     # Cache only, reachable only from this namespace's pods with the network policy on; an
     # unauthenticated in-cluster cache keeps the connection string free of a second password.
