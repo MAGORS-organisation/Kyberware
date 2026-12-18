@@ -24,19 +24,13 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
 
 ### Changed
 
-- **Helm chart, bundled evaluation mode:** `values.yaml` pins the Bitnami PostgreSQL and Valkey
-  images by digest (PostgreSQL 18.7.0, Valkey 9.2.2) instead of the floating tag `latest`. A new
-  major version behind `latest` can no longer reach an existing bundled install. Bitnami publishes
-  no PostgreSQL 19 image, so the bundled mode stays on PostgreSQL 18. External PostgreSQL 19 stays
-  the recommendation. The Helm chart workflow fails when a bundled image renders without a digest.
-
 ### Fixed
 
 ### Removed
 
 ### Security
 
-## [1.0.0-a1] - 2026-12-14
+## [1.0.0-a1] - 2026-12-18
 
 ### Added
 
@@ -71,10 +65,12 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
     deep linking and persisted consent state.
 - **Deployment and supply chain:** Docker Compose stack behind Caddy (PostgreSQL 19, Valkey 8,
   non-root containers, read-only root filesystems, `DOTNET_EnableDiagnostics=0`), Kubernetes Helm
-  chart (`deploy/helm/kyberware`) with NetworkPolicies and `.helmignore`, .NET Aspire local app
-  host (`deploy/aspire/Kyberware.AppHost`), multi-arch (`linux/amd64`, `linux/arm64`) cosign-signed
-  container images, CycloneDX SBOMs, CBOM, Dependabot configuration, CodeQL, Trivy, OWASP ZAP
-  baseline gates, and a fork-safe GitHub Actions `CLA` gate (`CLA.md` for MAGØRS, organisation.).
+  chart (`deploy/helm/kyberware`) with NetworkPolicies, `.helmignore`, and optional Bitnami
+  subcharts for evaluation installs (PostgreSQL 18 and Valkey 9, pinned by image digest; Bitnami
+  publishes no PostgreSQL 19), .NET Aspire local app host (`deploy/aspire/Kyberware.AppHost`),
+  multi-arch (`linux/amd64`, `linux/arm64`) cosign-signed container images, CycloneDX SBOMs, CBOM,
+  Dependabot configuration, CodeQL, Trivy, OWASP ZAP baseline gates, and a fork-safe GitHub Actions
+  `CLA` gate (`CLA.md` for MAGØRS, organisation.).
 - **Internal documentation:** `docs/arch.md`, `docs/clickhouse-sync.md`, `docs/glossary.md`, and
   `RELEASE_NOTES_TEMPLATE.md`.
 
