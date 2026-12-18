@@ -170,7 +170,15 @@ public sealed class DomainRepository
                 "The domain does not exist or does not belong to the tenant in scope.");
         }
 
-        DateTimeOffset now = _timeProvider.GetUtcNow();
+        Stage(domain, verification, _timeProvider.GetUtcNow());
+
+        await _db.SaveChangesAsync(cancellationToken);
+        return verification;
+    }
+
+    /// <summary>Adds a check row and applies its status to the domain, without saving.</summary>
+    private void Stage(LinkDomain domain, DomainVerification verification, DateTimeOffset now)
+    {
         if (verification.CheckedAt == default)
         {
             verification.CheckedAt = now;
@@ -194,9 +202,6 @@ public sealed class DomainRepository
         }
 
         domain.LastVerifiedAt = verification.CheckedAt;
-
-        await _db.SaveChangesAsync(cancellationToken);
-        return verification;
     }
 
     /// <summary>
@@ -210,6 +215,10 @@ public sealed class DomainRepository
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task that completes when the pass is recorded.</returns>
     /// <exception cref="ArgumentException">A run belongs to another domain.</exception>
+    /// <remarks>
+    /// One <c>SaveChangesAsync</c> is one transaction: the check rows, the domain's status and the
+    /// outbox rows of the failure event commit together or not at all.
+    /// </remarks>
     public async Task RecordVerificationRunAsync(
         Guid domainId,
         IReadOnlyList<DomainVerification> runs,
@@ -218,6 +227,13 @@ public sealed class DomainRepository
     {
         ArgumentNullException.ThrowIfNull(runs);
 
+        // Load through the tenant filter: this is the check that keeps a pass from being written
+        // against a foreign domain.
+        LinkDomain domain = await _db.Domains.FirstOrDefaultAsync(d => d.Id == domainId, cancellationToken)
+            ?? throw new InvalidOperationException("The domain does not exist or does not belong to the tenant in scope.");
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+
         foreach (DomainVerification run in runs)
         {
             if (run.DomainId != domainId)
@@ -225,31 +241,22 @@ public sealed class DomainRepository
                 throw new ArgumentException("Every run of a pass must belong to the domain of the pass.", nameof(runs));
             }
 
-            _ = await RecordVerificationAsync(run, cancellationToken);
+            Stage(domain, run, now);
         }
 
-        if (failure is null)
+        if (failure is not null)
         {
-            return;
+            List<WebhookDelivery> deliveries = await WebhookRepository.PrepareDeliveriesAsync(
+                _db,
+                domain.TenantId,
+                failure.EventType,
+                failure.PayloadJson,
+                now,
+                cancellationToken);
+
+            _db.WebhookDeliveries.AddRange(deliveries);
         }
 
-        LinkDomain domain = await _db.Domains.FirstOrDefaultAsync(d => d.Id == domainId, cancellationToken)
-            ?? throw new InvalidOperationException("The domain does not exist or does not belong to the tenant in scope.");
-
-        List<WebhookDelivery> deliveries = await WebhookRepository.PrepareDeliveriesAsync(
-            _db,
-            domain.TenantId,
-            failure.EventType,
-            failure.PayloadJson,
-            _timeProvider.GetUtcNow(),
-            cancellationToken);
-
-        if (deliveries.Count == 0)
-        {
-            return;
-        }
-
-        _db.WebhookDeliveries.AddRange(deliveries);
         await _db.SaveChangesAsync(cancellationToken);
     }
 

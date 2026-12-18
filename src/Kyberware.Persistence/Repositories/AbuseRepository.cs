@@ -191,7 +191,21 @@ public sealed class AbuseRepository
     /// the trail a later complaint has to be answered from. The soft delete filter then keeps it out
     /// of the tenant's ordinary lists while the row itself stays exactly where the edge can find it.
     /// </remarks>
-    public async Task<bool> QuarantineLinkAsync(long linkId, CancellationToken cancellationToken)
+    public Task<bool> QuarantineLinkAsync(long linkId, CancellationToken cancellationToken) =>
+        QuarantineLinkAsync(linkId, announce: null, cancellationToken);
+
+    /// <summary>
+    /// Withdraws a link from service and writes the event that announces it in the same transaction.
+    /// </summary>
+    /// <param name="linkId">The link.</param>
+    /// <param name="announce">Renders the event for the link as it will be stored, or
+    /// <see langword="null"/> for none.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><see langword="true"/> when the link was quarantined by this call.</returns>
+    public async Task<bool> QuarantineLinkAsync(
+        long linkId,
+        Func<Link, OutboxEvent>? announce,
+        CancellationToken cancellationToken)
     {
         using CrossTenantScope scope = _db.BeginCrossTenantScope(
             "abuse enforcement acts on a link regardless of which tenant owns it");
@@ -201,6 +215,7 @@ public sealed class AbuseRepository
             static link => link.QuarantinedAt is null,
             link => link.QuarantinedAt = _timeProvider.GetUtcNow(),
             "Quarantined by abuse enforcement.",
+            announce,
             cancellationToken);
     }
 
@@ -211,13 +226,15 @@ public sealed class AbuseRepository
     /// <remarks>
     /// The version is the link's concurrency token. Enforcement must win against a concurrent
     /// edit rather than lose to it, so a version conflict here is retried on a fresh read; three
-    /// attempts is far beyond what two racing writes need.
+    /// attempts is far beyond what two racing writes need. The announcing event is written in the
+    /// transaction of the versioned edit, so the state change and its outbox rows commit together.
     /// </remarks>
     private async Task<bool> ChangeLinkStateAsync(
         long linkId,
         Func<Link, bool> applies,
         Action<Link> change,
         string changeNote,
+        Func<Link, OutboxEvent>? announce,
         CancellationToken cancellationToken)
     {
         const int attempts = 3;
@@ -237,11 +254,15 @@ public sealed class AbuseRepository
             int readVersion = link.Version;
             change(link);
             link.Version = readVersion + 1;
-            LinkVersion revision = LinkRevisions.Create(link, changedBy: null, changeNote, _timeProvider.GetUtcNow());
+            DateTimeOffset now = _timeProvider.GetUtcNow();
+            LinkVersion revision = LinkRevisions.Create(link, changedBy: null, changeNote, now);
+            List<WebhookDelivery> deliveries = announce is null
+                ? []
+                : await PrepareDeliveriesAsync(link, announce(link), now, cancellationToken);
 
             try
             {
-                await _links.WriteVersionedAsync(link, readVersion, revision, cancellationToken);
+                await _links.WriteVersionedAsync(link, readVersion, revision, deliveries, cancellationToken);
                 return true;
             }
             catch (DbUpdateConcurrencyException) when (attempt < attempts)
@@ -258,7 +279,22 @@ public sealed class AbuseRepository
     /// <param name="linkId">The link.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns><see langword="true"/> when the link was released by this call.</returns>
-    public async Task<bool> ReleaseLinkAsync(long linkId, CancellationToken cancellationToken)
+    public Task<bool> ReleaseLinkAsync(long linkId, CancellationToken cancellationToken) =>
+        ReleaseLinkAsync(linkId, announce: null, cancellationToken);
+
+    /// <summary>
+    /// Returns a quarantined link to service and writes the event that announces it in the same
+    /// transaction.
+    /// </summary>
+    /// <param name="linkId">The link.</param>
+    /// <param name="announce">Renders the event for the link as it will be stored, or
+    /// <see langword="null"/> for none.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><see langword="true"/> when the link was released by this call.</returns>
+    public async Task<bool> ReleaseLinkAsync(
+        long linkId,
+        Func<Link, OutboxEvent>? announce,
+        CancellationToken cancellationToken)
     {
         using CrossTenantScope scope = _db.BeginCrossTenantScope(
             "abuse enforcement acts on a link regardless of which tenant owns it");
@@ -270,6 +306,23 @@ public sealed class AbuseRepository
             static link => link.QuarantinedAt is not null,
             static link => link.QuarantinedAt = null,
             "Released from quarantine after review.",
+            announce,
             cancellationToken);
     }
+
+    /// <summary>
+    /// Builds the outbox rows of an event for the link's tenant, without adding them to the context.
+    /// </summary>
+    private Task<List<WebhookDelivery>> PrepareDeliveriesAsync(
+        Link link,
+        OutboxEvent announcement,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        WebhookRepository.PrepareDeliveriesAsync(
+            _db,
+            link.TenantId,
+            announcement.EventType,
+            announcement.PayloadJson,
+            now,
+            cancellationToken);
 }
