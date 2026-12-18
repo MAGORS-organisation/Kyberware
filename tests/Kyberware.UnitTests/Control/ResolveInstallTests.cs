@@ -348,6 +348,43 @@ public sealed class ResolveInstallTests : IDisposable
     }
 
     [Fact]
+    public async Task Resolve_WhenDomainConsentOverrideRestrictsMatchedLink_DoesNotKeepTheReferrer()
+    {
+        DateTimeOffset clickedAt = Now.AddMinutes(-4);
+        string clickId = _clickIds.New(clickedAt);
+        _clicks.Add(Click(clickId, clickedAt));
+        _store.AddLink(new AttributedLink(
+            Id: 77,
+            TenantId: Tenant,
+            DeeplinkPath: "/eu-only",
+            Campaign: "eu",
+            Title: "EU",
+            Parameters: ReadOnlyDictionary<string, string>.Empty,
+            DomainConsentMode: ConsentMode.AggregateOnly));
+
+        _ = await ResolveAsync(Request(installId: "install-eu", referrer: Referrer(clickId)));
+
+        // The domain of the clicked link allows no click-to-install linkage, so the referrer is a
+        // click identifier there is no basis to keep, exactly as when the tenant gives no consent.
+        Install install = Assert.Single(_store.Installs);
+        Assert.Null(install.RawReferrer);
+    }
+
+    [Fact]
+    public async Task Resolve_WhenInstallReferrerMatchesWithConsent_KeepsTheReferrer()
+    {
+        DateTimeOffset clickedAt = Now.AddMinutes(-4);
+        string clickId = _clickIds.New(clickedAt);
+        _clicks.Add(Click(clickId, clickedAt));
+
+        ResolveOutcome outcome = await ResolveAsync(Request(installId: "install-ok", referrer: Referrer(clickId)));
+
+        Assert.True(outcome.Response!.Matched);
+        Install install = Assert.Single(_store.Installs);
+        Assert.Equal(Referrer(clickId), install.RawReferrer);
+    }
+
+    [Fact]
     public async Task Resolve_ClaimCode_PreservesPerRuleDeeplinkPathFromClickEvent()
     {
         DateTimeOffset clickedAt = Now.AddMinutes(-3);

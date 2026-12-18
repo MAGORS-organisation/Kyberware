@@ -91,6 +91,41 @@ internal sealed class FakeAttributionStore : IAttributionStore
         return Task.CompletedTask;
     }
 
+    /// <summary>Fills only missing values, as <c>EfAttributionStore.BackfillInstallAsync</c> does.</summary>
+    public Task BackfillInstallAsync(
+        Guid installRowId,
+        string? platform,
+        string? appVersion,
+        string? rawReferrer,
+        CancellationToken cancellationToken)
+    {
+        Install? install = _installs.Values.FirstOrDefault(candidate => candidate.Id == installRowId);
+
+        if (install is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        if ((string.IsNullOrWhiteSpace(install.Platform) || string.Equals(install.Platform, "unknown", StringComparison.Ordinal))
+            && !string.IsNullOrWhiteSpace(platform)
+            && !string.Equals(platform, "unknown", StringComparison.Ordinal))
+        {
+            install.Platform = platform;
+        }
+
+        if (string.IsNullOrWhiteSpace(install.AppVersion) && !string.IsNullOrWhiteSpace(appVersion))
+        {
+            install.AppVersion = appVersion;
+        }
+
+        if (string.IsNullOrWhiteSpace(install.RawReferrer) && !string.IsNullOrWhiteSpace(rawReferrer))
+        {
+            install.RawReferrer = rawReferrer;
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task<AttributionRecord?> FindAttributionByInstallAsync(Guid installRowId, CancellationToken cancellationToken) =>
         Task.FromResult(_attributions.Find(record => record.InstallId == installRowId));
 

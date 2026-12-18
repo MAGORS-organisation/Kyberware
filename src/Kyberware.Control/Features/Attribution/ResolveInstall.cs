@@ -210,8 +210,10 @@ public sealed partial class ResolveInstall
 
                 // The referrer is kept verbatim so a disputed attribution can be re-examined
                 // against the original evidence — but only when consent allows the linkage it
-                // describes. Without that, it is a click identifier we have no basis to keep.
-                RawReferrer = consentedReferrer,
+                // describes. Without that, it is a click identifier we have no basis to keep. The
+                // domain of the clicked link can still forbid that linkage, and it is known only
+                // after matching, so the referrer is written once the final decision is made.
+                RawReferrer = null,
                 LoginKeyHash = loginKeyHash,
                 CreatedAt = now,
             },
@@ -221,7 +223,7 @@ public sealed partial class ResolveInstall
             install.Id,
             normalizedPlatform,
             clippedAppVersion,
-            consentedReferrer,
+            rawReferrer: null,
             cancellationToken);
 
         if (loginKeyHash is not null && install.LoginKeyHash is null)
@@ -234,6 +236,7 @@ public sealed partial class ResolveInstall
         // A decision already exists, so this call re-reads it instead of making a new one.
         if (stored is not null && !string.Equals(stored.MatchType, MatchTypeNames.None, StringComparison.Ordinal))
         {
+            await KeepReferrerAsync(install, consentedReferrer, cancellationToken);
             return new ResolveOutcome(await RespondAsync(stored, cancellationToken), ClaimCodeError: null);
         }
 
@@ -275,12 +278,26 @@ public sealed partial class ResolveInstall
             }
         }
 
+        await KeepReferrerAsync(install, decision.AllowClickIdLinking ? consentedReferrer : null, cancellationToken);
+
         AttributionResult result = Enrich(outcome.Result, decision);
 
         return new ResolveOutcome(
             await PersistAsync(result, outcome, stored, install, caller, now, cancellationToken),
             ClaimCodeError: null);
     }
+
+    /// <summary>
+    /// Stores the install referrer once the final consent decision allows the linkage it describes.
+    /// </summary>
+    /// <param name="install">The installation row.</param>
+    /// <param name="referrer">The consented referrer, or <see langword="null"/> when the decision
+    /// forbids keeping it.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    private Task KeepReferrerAsync(Install install, string? referrer, CancellationToken cancellationToken) =>
+        referrer is null
+            ? Task.CompletedTask
+            : _store.BackfillInstallAsync(install.Id, platform: null, appVersion: null, referrer, cancellationToken);
 
     /// <summary>Runs the configured strategies in order and returns the first match.</summary>
     private async Task<StrategyOutcome> RunStrategiesAsync(
