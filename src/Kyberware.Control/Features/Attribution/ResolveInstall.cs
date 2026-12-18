@@ -85,7 +85,6 @@ public sealed partial class ResolveInstall
     private readonly ClaimCodeService _claimCodes;
     private readonly LoginKeyHasher _loginKeys;
     private readonly IIpHasher _ipHasher;
-    private readonly IWebhookOutbox _outbox;
     private readonly AttributionMetrics _metrics;
     private readonly TimeProvider _timeProvider;
     private readonly AttributionOptions _options;
@@ -101,7 +100,6 @@ public sealed partial class ResolveInstall
     /// <param name="claimCodes">Claim code issuance and redemption.</param>
     /// <param name="loginKeys">Account hash used by login reconciliation.</param>
     /// <param name="ipHasher">Address truncation, used only under full consent.</param>
-    /// <param name="outbox">Webhook outbox; every successful match is announced.</param>
     /// <param name="metrics">Instruments.</param>
     /// <param name="timeProvider">Clock.</param>
     /// <param name="options">Attribution options.</param>
@@ -115,7 +113,6 @@ public sealed partial class ResolveInstall
         ClaimCodeService claimCodes,
         LoginKeyHasher loginKeys,
         IIpHasher ipHasher,
-        IWebhookOutbox outbox,
         AttributionMetrics metrics,
         TimeProvider timeProvider,
         IOptions<AttributionOptions> options,
@@ -128,7 +125,6 @@ public sealed partial class ResolveInstall
         ArgumentNullException.ThrowIfNull(claimCodes);
         ArgumentNullException.ThrowIfNull(loginKeys);
         ArgumentNullException.ThrowIfNull(ipHasher);
-        ArgumentNullException.ThrowIfNull(outbox);
         ArgumentNullException.ThrowIfNull(metrics);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(options);
@@ -140,7 +136,6 @@ public sealed partial class ResolveInstall
         _claimCodes = claimCodes;
         _loginKeys = loginKeys;
         _ipHasher = ipHasher;
-        _outbox = outbox;
         _metrics = metrics;
         _timeProvider = timeProvider;
         _options = options.Value;
@@ -743,11 +738,7 @@ public sealed partial class ResolveInstall
                 _ = await _claimCodes.TryConsumeAsync(upgradedCode, cancellationToken);
             }
 
-            if (!upgradeCommit.OutboxPersisted)
-            {
-                await AnnounceAsync(upgrade.Record, install, caller, cancellationToken);
-            }
-
+            // attribution.created was written to the outbox inside the upgrade transaction.
             _metrics.Decision(upgrade.Record.MatchType, upgrade.Record.Confidence);
 
             return await RespondAsync(upgrade.Record, cancellationToken);
@@ -771,12 +762,8 @@ public sealed partial class ResolveInstall
                     _ = await _claimCodes.TryConsumeAsync(redeemedCode, cancellationToken);
                 }
 
+                // A match wrote attribution.created to the outbox inside the create transaction.
                 _metrics.Decision(write.Record.MatchType, write.Record.Confidence);
-
-                if (result.Matched && !createCommit.OutboxPersisted)
-                {
-                    await AnnounceAsync(write.Record, install, caller, cancellationToken);
-                }
 
                 return await RespondAsync(write.Record, cancellationToken);
 
@@ -888,20 +875,6 @@ public sealed partial class ResolveInstall
         };
 
         return JsonSerializer.Serialize(payload, AttributionJsonContext.Default.WebhookPayload);
-    }
-
-    /// <summary>Puts <c>attribution.created</c> on the webhook outbox.</summary>
-    private async Task AnnounceAsync(
-        AttributionRecord record,
-        Install install,
-        SdkCaller caller,
-        CancellationToken cancellationToken)
-    {
-        await _outbox.EnqueueAsync(
-            caller.TenantId,
-            WebhookEvents.AttributionCreated,
-            BuildAttributionPayloadJson(record, install, caller),
-            cancellationToken);
     }
 
     /// <summary>Turns a stored decision into the response body.</summary>

@@ -26,6 +26,10 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
 
 ### Fixed
 
+- The `link.quarantined`, `link.released`, and `domain.verification_failed` webhooks are now
+  written in the same database transaction as the state change. Before, the change was committed
+  first, so a failure before the webhook was written left the tenant without notice.
+
 ### Removed
 
 ### Security

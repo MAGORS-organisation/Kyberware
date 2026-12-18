@@ -35,7 +35,7 @@ public sealed class WebhookPayloadContractTests
     {
         TheoryData<string, Dictionary<string, string>> data = new();
 
-        // ResolveInstall.AnnounceAsync / RecordEvents.AnnounceAsync.
+        // ResolveInstall / RecordEvents BuildAttributionPayloadJson, written by the attribution store.
         data.Add(WebhookEventTypes.AttributionCreated, new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["install_id"] = "9f2c1b64-0c3f-4a8e-9c2d-8f4c1f0a77b1",
