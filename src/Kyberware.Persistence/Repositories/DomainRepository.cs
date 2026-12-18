@@ -199,6 +199,60 @@ public sealed class DomainRepository
         return verification;
     }
 
+    /// <summary>
+    /// Records one verification pass of a domain of the tenant in scope and, when the pass failed,
+    /// the event that announces it.
+    /// </summary>
+    /// <param name="domainId">The domain that was checked.</param>
+    /// <param name="runs">One row per check of the pass.</param>
+    /// <param name="failure">The <c>domain.verification_failed</c> event, or <see langword="null"/>
+    /// when the pass succeeded.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task that completes when the pass is recorded.</returns>
+    /// <exception cref="ArgumentException">A run belongs to another domain.</exception>
+    public async Task RecordVerificationRunAsync(
+        Guid domainId,
+        IReadOnlyList<DomainVerification> runs,
+        OutboxEvent? failure,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(runs);
+
+        foreach (DomainVerification run in runs)
+        {
+            if (run.DomainId != domainId)
+            {
+                throw new ArgumentException("Every run of a pass must belong to the domain of the pass.", nameof(runs));
+            }
+
+            _ = await RecordVerificationAsync(run, cancellationToken);
+        }
+
+        if (failure is null)
+        {
+            return;
+        }
+
+        LinkDomain domain = await _db.Domains.FirstOrDefaultAsync(d => d.Id == domainId, cancellationToken)
+            ?? throw new InvalidOperationException("The domain does not exist or does not belong to the tenant in scope.");
+
+        List<WebhookDelivery> deliveries = await WebhookRepository.PrepareDeliveriesAsync(
+            _db,
+            domain.TenantId,
+            failure.EventType,
+            failure.PayloadJson,
+            _timeProvider.GetUtcNow(),
+            cancellationToken);
+
+        if (deliveries.Count == 0)
+        {
+            return;
+        }
+
+        _db.WebhookDeliveries.AddRange(deliveries);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>Reads the recent verification runs of a domain, newest first.</summary>
     /// <param name="domainId">The domain identifier.</param>
     /// <param name="limit">Maximum number of rows.</param>
