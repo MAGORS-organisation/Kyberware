@@ -30,7 +30,7 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
 
 ### Security
 
-## [1.0.0-a1] - 2026-12-18
+## [1.0.0-a1] - 2026-12-19
 
 ### Added
 
@@ -46,7 +46,10 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
   (`/api/v1/*`, OpenAPI document + Scalar reference), Argon2id-hashed API keys (`kyberware_*`) with
   roles and scopes, restricted SDK keys (`kybsdk_*`) for `/v1/*` ingestion only, signed `kybt`
   click/claim tokens, idempotent writes (`Idempotency-Key`), signed webhooks with SSRF-guarded
-  HTTPS dispatch and background retries, abuse reports, tenant data export, per-install privacy
+  HTTPS dispatch and background retries (8 attempts over about 10.6 minutes), a transactional
+  outbox that writes every event in the same database transaction as its state change, tenant
+  consent modes with per-domain overrides that are checked before any click identifier (install
+  referrer, login hint) is stored, abuse reports, tenant data export, per-install privacy
   erasure (including scrubbing `install_id` from `webhook_deliveries`), analytics rollups/retention
   with CSV and Parquet export, optional read-only ClickHouse analytics query provider (`FINAL` on
   `ReplacingMergeTree`), and PostgreSQL advisory-locked background workers.

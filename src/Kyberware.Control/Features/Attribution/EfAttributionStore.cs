@@ -811,6 +811,21 @@ public sealed partial class EfAttributionStore : IAttributionStore
     }
 
     /// <inheritdoc />
+    public async Task<ConsentMode?> GetStrictestDomainConsentModeAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        List<string> overrides = await _db.Domains
+            .AsNoTracking()
+            .Where(d => d.TenantId == tenantId && d.ConsentModeOverride != null)
+            .Select(d => d.ConsentModeOverride!)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return overrides.Count == 0
+            ? null
+            : overrides.Select(ParseConsentMode).Min();
+    }
+
+    /// <inheritdoc />
     public async Task<AttributedLink?> FindLinkByHostAndSlugAsync(string host, string slug, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host);

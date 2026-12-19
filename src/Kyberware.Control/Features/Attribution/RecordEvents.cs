@@ -79,7 +79,6 @@ public sealed partial class RecordEvents
 
     private readonly IAttributionStore _store;
     private readonly ISdkEventWriter _writer;
-    private readonly IWebhookOutbox _outbox;
     private readonly AttributionMetrics _metrics;
     private readonly TimeProvider _timeProvider;
     private readonly AttributionOptions _options;
@@ -90,7 +89,6 @@ public sealed partial class RecordEvents
     /// </summary>
     /// <param name="store">Storage seam for installations, attributions and links.</param>
     /// <param name="writer">Batch writer of the SDK event stream.</param>
-    /// <param name="outbox">Webhook outbox; a new attribution is announced.</param>
     /// <param name="metrics">Instruments.</param>
     /// <param name="timeProvider">Clock.</param>
     /// <param name="options">Attribution options.</param>
@@ -99,7 +97,6 @@ public sealed partial class RecordEvents
     public RecordEvents(
         IAttributionStore store,
         ISdkEventWriter writer,
-        IWebhookOutbox outbox,
         AttributionMetrics metrics,
         TimeProvider timeProvider,
         IOptions<AttributionOptions> options,
@@ -107,7 +104,6 @@ public sealed partial class RecordEvents
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(writer);
-        ArgumentNullException.ThrowIfNull(outbox);
         ArgumentNullException.ThrowIfNull(metrics);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(options);
@@ -115,7 +111,6 @@ public sealed partial class RecordEvents
 
         _store = store;
         _writer = writer;
-        _outbox = outbox;
         _metrics = metrics;
         _timeProvider = timeProvider;
         _options = options.Value;
@@ -346,12 +341,8 @@ public sealed partial class RecordEvents
             return false;
         }
 
+        // attribution.created was written to the outbox inside the attribution transaction.
         _metrics.Decision(MatchTypeNames.DirectOpen, DirectOpenConfidence);
-
-        if (!commit.OutboxPersisted)
-        {
-            await AnnounceAsync(write.Record, install, caller, cancellationToken);
-        }
 
         LogDirectOpen(_logger, caller.TenantId, linkId);
 
@@ -385,20 +376,6 @@ public sealed partial class RecordEvents
         };
 
         return JsonSerializer.Serialize(payload, AttributionJsonContext.Default.WebhookPayload);
-    }
-
-    /// <summary>Puts <c>attribution.created</c> on the webhook outbox.</summary>
-    private async Task AnnounceAsync(
-        AttributionRecord record,
-        Install install,
-        SdkCaller caller,
-        CancellationToken cancellationToken)
-    {
-        await _outbox.EnqueueAsync(
-            caller.TenantId,
-            WebhookEvents.AttributionCreated,
-            BuildAttributionPayloadJson(record, install, caller),
-            cancellationToken);
     }
 
     /// <summary>

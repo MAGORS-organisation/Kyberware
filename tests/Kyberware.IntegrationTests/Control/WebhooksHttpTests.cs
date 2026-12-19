@@ -308,6 +308,68 @@ public sealed class WebhooksHttpTests(KyberwareInfrastructureFixture infrastruct
     }
 
     [RequiresDockerFact]
+    public async Task AQuarantineWhoseOutboxRowIsRefused_LeavesTheLinkInService()
+    {
+        Fixture fixture = await SeedAsync("webhooks-atomic-quarantine");
+        using HttpClient client = fixture.Host.CreateDirectClient();
+        long linkId = await TestSeed.LinkAsync(Database, fixture.TenantId, fixture.DomainId, "atomic", "https://example.com/", cancellationToken: Ct);
+        Guid subscription = await CreateSubscriptionAsync(fixture, client, Destination, "link.quarantined");
+
+        await using (await OutboxRefusal.BeginAsync(Database.DataSource, subscription, Ct))
+        {
+            using HttpResponseMessage quarantined = await fixture.Key.PostRawAsync(
+                client,
+                string.Create(CultureInfo.InvariantCulture, $"/api/v1/admin/links/{linkId}/quarantine"),
+                """{"reason": "Confirmed phishing."}""",
+                Ct);
+            Assert.Equal(HttpStatusCode.InternalServerError, quarantined.StatusCode);
+        }
+
+        // The state change and its announcement commit together or not at all. Without the event
+        // the link stays in service, so the tenant is never left uninformed about a takedown.
+        Assert.Null(
+            await Sql.ScalarAsync<DateTime?>(
+                Database.DataSource,
+                "SELECT quarantined_at FROM links WHERE id = $1",
+                [linkId],
+                Ct));
+    }
+
+    [RequiresDockerFact]
+    public async Task AReleaseWhoseOutboxRowIsRefused_LeavesTheLinkQuarantined()
+    {
+        Fixture fixture = await SeedAsync("webhooks-atomic-release");
+        using HttpClient client = fixture.Host.CreateDirectClient();
+        long linkId = await TestSeed.LinkAsync(Database, fixture.TenantId, fixture.DomainId, "atomic-release", "https://example.com/", cancellationToken: Ct);
+
+        using HttpResponseMessage quarantined = await fixture.Key.PostRawAsync(
+            client,
+            string.Create(CultureInfo.InvariantCulture, $"/api/v1/admin/links/{linkId}/quarantine"),
+            """{"reason": "Confirmed phishing."}""",
+            Ct);
+        Assert.Equal(HttpStatusCode.NoContent, quarantined.StatusCode);
+
+        Guid subscription = await CreateSubscriptionAsync(fixture, client, Destination, "link.released");
+
+        await using (await OutboxRefusal.BeginAsync(Database.DataSource, subscription, Ct))
+        {
+            using HttpResponseMessage released = await fixture.Key.PostRawAsync(
+                client,
+                string.Create(CultureInfo.InvariantCulture, $"/api/v1/admin/links/{linkId}/quarantine/release"),
+                """{"reason": "Appeal accepted."}""",
+                Ct);
+            Assert.Equal(HttpStatusCode.InternalServerError, released.StatusCode);
+        }
+
+        Assert.NotNull(
+            await Sql.ScalarAsync<DateTime?>(
+                Database.DataSource,
+                "SELECT quarantined_at FROM links WHERE id = $1",
+                [linkId],
+                Ct));
+    }
+
+    [RequiresDockerFact]
     public async Task LinkWrites_LandInTheOutboxOncePerSubscriptionThatAskedForThem_AndRefusedWritesDoNot()
     {
         Fixture fixture = await SeedAsync("webhooks-link-writes");

@@ -990,6 +990,22 @@ public static class AttributionEndpointExtensions
                 {
                     useUrlFallback = true;
                 }
+                else
+                {
+                    // The click row is not stored yet and no url names its link, so the domain is
+                    // unknown. If any domain of this tenant could forbid the linkage, fail closed.
+                    ConsentMode? strictestDomain = await store.GetStrictestDomainConsentModeAsync(
+                        caller.TenantId,
+                        cancellationToken);
+
+                    if (!ConsentGate.Evaluate(tenantMode, strictestDomain, signal).AllowClickIdLinking)
+                    {
+                        return TypedResults.Json(
+                            new LoginHintResponseDto { Accepted = false, ExpiresAt = now },
+                            AttributionJsonContext.Default.LoginHintResponseDto,
+                            statusCode: StatusCodes.Status202Accepted);
+                    }
+                }
             }
         }
         else
