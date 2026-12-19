@@ -24,6 +24,10 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
 
 ### Changed
 
+- The coded default of `Kyberware:Webhooks:MaxAttempts` is now `8`, the value the shipped
+  `appsettings.json` of `kyberware-control` already sets. Deployments that use the shipped
+  configuration see no change.
+
 ### Fixed
 
 - The `link.quarantined`, `link.released`, and `domain.verification_failed` webhooks are now
