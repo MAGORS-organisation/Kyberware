@@ -140,36 +140,34 @@ public interface IAttributionStore
     Task<AttributionWriteResult> TryUpgradeNoneAttributionAsync(AttributionRecord replacement, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Atomically creates an attribution, optionally consumes its claim code, and prepares its
-    /// outbox webhook deliveries inside a single transaction when supported by the store.
+    /// Atomically creates an attribution, optionally consumes its claim code, and writes its
+    /// outbox webhook deliveries inside the same transaction.
     /// </summary>
-    async Task<AttributionCommitResult> TryCreateAttributionAtomicAsync(
+    /// <remarks>
+    /// There is deliberately no default implementation: a store that cannot write the outbox in
+    /// the attribution transaction must not compile, because no caller announces an attribution
+    /// after the commit.
+    /// </remarks>
+    Task<AttributionCommitResult> TryCreateAttributionAtomicAsync(
         AttributionRecord record,
         ClaimCodeRecord? claimCode,
         string eventType,
         DateTimeOffset now,
         Func<AttributionRecord, string>? buildOutboxPayloadJson,
-        CancellationToken cancellationToken)
-    {
-        AttributionWriteResult write = await TryCreateAttributionAsync(record, cancellationToken).ConfigureAwait(false);
-        return new AttributionCommitResult(write, OutboxPersisted: false, ClaimCodeConsumed: false);
-    }
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Atomically upgrades a stored <c>none</c> attribution, optionally consumes its claim code,
-    /// and prepares its outbox webhook deliveries inside a single transaction when supported.
+    /// and writes its outbox webhook deliveries inside the same transaction.
     /// </summary>
-    async Task<AttributionCommitResult> TryUpgradeNoneAttributionAtomicAsync(
+    /// <remarks>No default implementation, for the reason given on <see cref="TryCreateAttributionAtomicAsync"/>.</remarks>
+    Task<AttributionCommitResult> TryUpgradeNoneAttributionAtomicAsync(
         AttributionRecord replacement,
         ClaimCodeRecord? claimCode,
         string eventType,
         DateTimeOffset now,
         Func<AttributionRecord, string>? buildOutboxPayloadJson,
-        CancellationToken cancellationToken)
-    {
-        AttributionWriteResult write = await TryUpgradeNoneAttributionAsync(replacement, cancellationToken).ConfigureAwait(false);
-        return new AttributionCommitResult(write, OutboxPersisted: false, ClaimCodeConsumed: false);
-    }
+        CancellationToken cancellationToken);
 
     /// <summary>Finds an outstanding claim code by the keyed hash of the code.</summary>
     /// <param name="codeHash">Hash of the normalized code.</param>
@@ -211,6 +209,19 @@ public interface IAttributionStore
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The link, or <see langword="null"/> when it does not exist in this tenant.</returns>
     Task<AttributedLink?> FindLinkAsync(long linkId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads the most restrictive consent mode override among the custom domains of a tenant.
+    /// </summary>
+    /// <remarks>
+    /// Used when a click identifier must be judged before its link, and so its domain, is known:
+    /// if any domain of the tenant could forbid the linkage, the identifier is not stored.
+    /// </remarks>
+    /// <param name="tenantId">The tenant that owns the domains.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The most restrictive override, or <see langword="null"/> when no domain of the
+    /// tenant has one. An unreadable override counts as <see cref="ConsentMode.Off"/>.</returns>
+    Task<ConsentMode?> GetStrictestDomainConsentModeAsync(Guid tenantId, CancellationToken cancellationToken);
 
     /// <summary>Resolves the URL reported by a <c>link_open</c> event to one of this tenant's links.</summary>
     /// <param name="host">Normalized host.</param>

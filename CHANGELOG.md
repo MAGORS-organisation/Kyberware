@@ -30,7 +30,7 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
 
 ### Security
 
-## [1.0.0-a1] - 2026-12-14
+## [1.0.0-a1] - 2026-12-19
 
 ### Added
 
@@ -46,7 +46,10 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
   (`/api/v1/*`, OpenAPI document + Scalar reference), Argon2id-hashed API keys (`kyberware_*`) with
   roles and scopes, restricted SDK keys (`kybsdk_*`) for `/v1/*` ingestion only, signed `kybt`
   click/claim tokens, idempotent writes (`Idempotency-Key`), signed webhooks with SSRF-guarded
-  HTTPS dispatch and background retries, abuse reports, tenant data export, per-install privacy
+  HTTPS dispatch and background retries (8 attempts over about 10.6 minutes), a transactional
+  outbox that writes every event in the same database transaction as its state change, tenant
+  consent modes with per-domain overrides that are checked before any click identifier (install
+  referrer, login hint) is stored, abuse reports, tenant data export, per-install privacy
   erasure (including scrubbing `install_id` from `webhook_deliveries`), analytics rollups/retention
   with CSV and Parquet export, optional read-only ClickHouse analytics query provider (`FINAL` on
   `ReplacingMergeTree`), and PostgreSQL advisory-locked background workers.
@@ -65,10 +68,12 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
     deep linking and persisted consent state.
 - **Deployment and supply chain:** Docker Compose stack behind Caddy (PostgreSQL 19, Valkey 8,
   non-root containers, read-only root filesystems, `DOTNET_EnableDiagnostics=0`), Kubernetes Helm
-  chart (`deploy/helm/kyberware`) with NetworkPolicies and `.helmignore`, .NET Aspire local app
-  host (`deploy/aspire/Kyberware.AppHost`), multi-arch (`linux/amd64`, `linux/arm64`) cosign-signed
-  container images, CycloneDX SBOMs, CBOM, Dependabot configuration, CodeQL, Trivy, OWASP ZAP
-  baseline gates, and a fork-safe GitHub Actions `CLA` gate (`CLA.md` for MAGØRS, organisation.).
+  chart (`deploy/helm/kyberware`) with NetworkPolicies, `.helmignore`, and optional Bitnami
+  subcharts for evaluation installs (PostgreSQL 18 and Valkey 9, pinned by image digest; Bitnami
+  publishes no PostgreSQL 19), .NET Aspire local app host (`deploy/aspire/Kyberware.AppHost`),
+  multi-arch (`linux/amd64`, `linux/arm64`) cosign-signed container images, CycloneDX SBOMs, CBOM,
+  Dependabot configuration, CodeQL, Trivy, OWASP ZAP baseline gates, and a fork-safe GitHub Actions
+  `CLA` gate (`CLA.md` for MAGØRS, organisation.).
 - **Internal documentation:** `docs/arch.md`, `docs/clickhouse-sync.md`, `docs/glossary.md`, and
   `RELEASE_NOTES_TEMPLATE.md`.
 
