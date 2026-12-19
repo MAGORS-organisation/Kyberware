@@ -36,7 +36,7 @@ public sealed class OutboxRefusal : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(dataSource);
 
-        string name = "kw_test_refuse_" + subscriptionId.ToString("N", CultureInfo.InvariantCulture);
+        string name = "kyb_test_refuse_" + subscriptionId.ToString("N", CultureInfo.InvariantCulture);
 
         _ = await Sql.ExecuteAsync(
             dataSource,
