@@ -2,10 +2,17 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://kyberware.net/schemas/helm-values.schema.json",
   "title": "Kyberware Helm chart values",
-  "description": "Validated by `helm install/upgrade/lint`. The postgresql and valkey subtrees are passed to the Bitnami subcharts verbatim and are only checked for the keys this chart reads.",
+  "description": "Validated by `helm install/upgrade/lint`. The postgresql and valkey subtrees are passed to the Bitnami subcharts verbatim and are only checked for the keys this chart reads or pins.",
   "type": "object",
   "definitions": {
     "nonEmptyString": { "type": "string", "minLength": 1 },
+    "bitnamiImagePin": {
+      "description": "Image of a Bitnami subchart. digest pins the floating tag `latest`; empty follows the tag.",
+      "type": "object",
+      "properties": {
+        "digest": { "type": "string", "pattern": "^(sha256:[a-f0-9]{64})?$" }
+      }
+    },
     "labelMap": { "type": "object", "additionalProperties": { "type": "string" } },
     "selector": {
       "type": "object",
@@ -213,6 +220,7 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "architecture": { "type": "string", "enum": ["standalone", "replication"] },
+        "image": { "$ref": "#/definitions/bitnamiImagePin" },
         "auth": {
           "type": "object",
           "properties": {
@@ -234,6 +242,7 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "architecture": { "type": "string" },
+        "image": { "$ref": "#/definitions/bitnamiImagePin" },
         "auth": {
           "type": "object",
           "properties": {

@@ -39,7 +39,6 @@ public sealed class ResolveInstallTests : IDisposable
 
     private readonly FakeAttributionStore _store = new();
     private readonly FakeClickLookup _clicks = new();
-    private readonly RecordingOutbox _outbox = new();
     private readonly AttributionMetrics _metrics = new(meterFactory: null);
     private readonly ControlTestClock _clock = new(Now);
     private readonly ClickIdCodec _clickIds = new(
@@ -98,9 +97,10 @@ public sealed class ResolveInstallTests : IDisposable
             clickedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
             evidence[AttributionEvidence.ClickOccurredAtKey]);
 
-        // The webhook that tells the tenant's systems about it.
-        Assert.Single(_outbox.Events);
-        Assert.Equal(WebhookEvents.AttributionCreated, _outbox.Events[0].EventType);
+        // The webhook that tells the tenant's systems about it, written in the same transaction
+        // as the attribution.
+        Assert.Single(_store.OutboxEvents);
+        Assert.Equal(WebhookEvents.AttributionCreated, _store.OutboxEvents[0].EventType);
     }
 
     [Fact]
@@ -249,7 +249,7 @@ public sealed class ResolveInstallTests : IDisposable
 
         Assert.Single(_store.Attributions);
         Assert.Single(_store.Installs);
-        Assert.Single(_outbox.Events);
+        Assert.Single(_store.OutboxEvents);
 
         // The answer is the stored decision, byte for byte — including the parameters, which come
         // from the link and never from what the caller presented.
@@ -293,7 +293,7 @@ public sealed class ResolveInstallTests : IDisposable
         Assert.Equal(clickId, evidence["refused_click_id"]);
 
         // Only the winner is announced.
-        Assert.Single(_outbox.Events);
+        Assert.Single(_store.OutboxEvents);
     }
 
     [Fact]
@@ -345,6 +345,92 @@ public sealed class ResolveInstallTests : IDisposable
         Assert.False(outcome.Response!.Matched);
         Assert.Equal(MatchTypeNames.None, outcome.Response.MatchType);
         Assert.True(outcome.Response.ExpiresIn > 0);
+    }
+
+    [Fact]
+    public async Task Resolve_WhenDomainConsentOverrideRestrictsMatchedLink_DoesNotKeepTheReferrer()
+    {
+        DateTimeOffset clickedAt = Now.AddMinutes(-4);
+        string clickId = _clickIds.New(clickedAt);
+        _clicks.Add(Click(clickId, clickedAt));
+        _store.AddLink(new AttributedLink(
+            Id: 77,
+            TenantId: Tenant,
+            DeeplinkPath: "/eu-only",
+            Campaign: "eu",
+            Title: "EU",
+            Parameters: ReadOnlyDictionary<string, string>.Empty,
+            DomainConsentMode: ConsentMode.AggregateOnly));
+
+        _ = await ResolveAsync(Request(installId: "install-eu", referrer: Referrer(clickId)));
+
+        // The domain of the clicked link allows no click-to-install linkage, so the referrer is a
+        // click identifier there is no basis to keep, exactly as when the tenant gives no consent.
+        Install install = Assert.Single(_store.Installs);
+        Assert.Null(install.RawReferrer);
+    }
+
+    [Fact]
+    public async Task Resolve_WhenAlreadyAttributed_DoesNotStoreALaterReferrer()
+    {
+        DateTimeOffset clickedAt = Now.AddMinutes(-3);
+        string claimedClickId = _clickIds.New(clickedAt);
+        _clicks.Add(Click(claimedClickId, clickedAt));
+        _store.AddLink(new AttributedLink(
+            Id: 77,
+            TenantId: Tenant,
+            DeeplinkPath: "/open",
+            Campaign: "spring",
+            Title: "Open",
+            Parameters: ReadOnlyDictionary<string, string>.Empty));
+
+        ClaimCodeCredential credential = _claimCodeGenerator.Create();
+        _store.AddClaimCode(new ClaimCodeRecord
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Tenant,
+            CodeHash = credential.Hash,
+            ClickId = claimedClickId,
+            LinkId = 77,
+            ExpiresAt = Now.AddMinutes(30),
+            CreatedAt = Now,
+        });
+
+        ResolveOutcome first = await ResolveAsync(Request(installId: "install-twice", claimCode: credential.Code));
+        Assert.True(first.Response!.Matched);
+
+        // A later call reports a referrer for a click on a domain that forbids the linkage. The
+        // decision is already final, so this referrer is no evidence of it and has no basis to stay.
+        DateTimeOffset laterAt = Now.AddMinutes(-2);
+        string laterClickId = _clickIds.New(laterAt);
+        _clicks.Add(Click(laterClickId, laterAt) with { LinkId = 88 });
+        _store.AddLink(new AttributedLink(
+            Id: 88,
+            TenantId: Tenant,
+            DeeplinkPath: "/eu-only",
+            Campaign: "eu",
+            Title: "EU",
+            Parameters: ReadOnlyDictionary<string, string>.Empty,
+            DomainConsentMode: ConsentMode.AggregateOnly));
+
+        _ = await ResolveAsync(Request(installId: "install-twice", referrer: Referrer(laterClickId)));
+
+        Install install = Assert.Single(_store.Installs);
+        Assert.Null(install.RawReferrer);
+    }
+
+    [Fact]
+    public async Task Resolve_WhenInstallReferrerMatchesWithConsent_KeepsTheReferrer()
+    {
+        DateTimeOffset clickedAt = Now.AddMinutes(-4);
+        string clickId = _clickIds.New(clickedAt);
+        _clicks.Add(Click(clickId, clickedAt));
+
+        ResolveOutcome outcome = await ResolveAsync(Request(installId: "install-ok", referrer: Referrer(clickId)));
+
+        Assert.True(outcome.Response!.Matched);
+        Install install = Assert.Single(_store.Installs);
+        Assert.Equal(Referrer(clickId), install.RawReferrer);
     }
 
     [Fact]
@@ -738,7 +824,6 @@ public sealed class ResolveInstallTests : IDisposable
             claimCodes,
             loginKeys,
             new IpHasher("unit-test-ip-hash-secret-0123456789"u8.ToArray(), TimeSpan.FromHours(24)),
-            _outbox,
             _metrics,
             _clock,
             options,
@@ -801,19 +886,5 @@ public sealed class ResolveInstallTests : IDisposable
         Assert.NotNull(values);
 
         return values;
-    }
-
-    /// <summary>Captures what was put on the webhook outbox.</summary>
-    private sealed class RecordingOutbox : IWebhookOutbox
-    {
-        private readonly List<(Guid TenantId, string EventType, string PayloadJson)> _events = [];
-
-        internal List<(Guid TenantId, string EventType, string PayloadJson)> Events => _events;
-
-        public Task EnqueueAsync(Guid tenantId, string eventType, string payloadJson, CancellationToken ct)
-        {
-            _events.Add((tenantId, eventType, payloadJson));
-            return Task.CompletedTask;
-        }
     }
 }

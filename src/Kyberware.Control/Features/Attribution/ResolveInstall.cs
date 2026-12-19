@@ -85,7 +85,6 @@ public sealed partial class ResolveInstall
     private readonly ClaimCodeService _claimCodes;
     private readonly LoginKeyHasher _loginKeys;
     private readonly IIpHasher _ipHasher;
-    private readonly IWebhookOutbox _outbox;
     private readonly AttributionMetrics _metrics;
     private readonly TimeProvider _timeProvider;
     private readonly AttributionOptions _options;
@@ -101,7 +100,6 @@ public sealed partial class ResolveInstall
     /// <param name="claimCodes">Claim code issuance and redemption.</param>
     /// <param name="loginKeys">Account hash used by login reconciliation.</param>
     /// <param name="ipHasher">Address truncation, used only under full consent.</param>
-    /// <param name="outbox">Webhook outbox; every successful match is announced.</param>
     /// <param name="metrics">Instruments.</param>
     /// <param name="timeProvider">Clock.</param>
     /// <param name="options">Attribution options.</param>
@@ -115,7 +113,6 @@ public sealed partial class ResolveInstall
         ClaimCodeService claimCodes,
         LoginKeyHasher loginKeys,
         IIpHasher ipHasher,
-        IWebhookOutbox outbox,
         AttributionMetrics metrics,
         TimeProvider timeProvider,
         IOptions<AttributionOptions> options,
@@ -128,7 +125,6 @@ public sealed partial class ResolveInstall
         ArgumentNullException.ThrowIfNull(claimCodes);
         ArgumentNullException.ThrowIfNull(loginKeys);
         ArgumentNullException.ThrowIfNull(ipHasher);
-        ArgumentNullException.ThrowIfNull(outbox);
         ArgumentNullException.ThrowIfNull(metrics);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(options);
@@ -140,7 +136,6 @@ public sealed partial class ResolveInstall
         _claimCodes = claimCodes;
         _loginKeys = loginKeys;
         _ipHasher = ipHasher;
-        _outbox = outbox;
         _metrics = metrics;
         _timeProvider = timeProvider;
         _options = options.Value;
@@ -210,8 +205,10 @@ public sealed partial class ResolveInstall
 
                 // The referrer is kept verbatim so a disputed attribution can be re-examined
                 // against the original evidence — but only when consent allows the linkage it
-                // describes. Without that, it is a click identifier we have no basis to keep.
-                RawReferrer = consentedReferrer,
+                // describes. Without that, it is a click identifier we have no basis to keep. The
+                // domain of the clicked link can still forbid that linkage, and it is known only
+                // after matching, so the referrer is written once the final decision is made.
+                RawReferrer = null,
                 LoginKeyHash = loginKeyHash,
                 CreatedAt = now,
             },
@@ -221,7 +218,7 @@ public sealed partial class ResolveInstall
             install.Id,
             normalizedPlatform,
             clippedAppVersion,
-            consentedReferrer,
+            rawReferrer: null,
             cancellationToken);
 
         if (loginKeyHash is not null && install.LoginKeyHash is null)
@@ -231,7 +228,9 @@ public sealed partial class ResolveInstall
 
         AttributionRecord? stored = await _store.FindAttributionByInstallAsync(install.Id, cancellationToken);
 
-        // A decision already exists, so this call re-reads it instead of making a new one.
+        // A decision already exists, so this call re-reads it instead of making a new one. The
+        // referrer of this call is no evidence of that decision, and no domain check covers it, so
+        // it is not stored.
         if (stored is not null && !string.Equals(stored.MatchType, MatchTypeNames.None, StringComparison.Ordinal))
         {
             return new ResolveOutcome(await RespondAsync(stored, cancellationToken), ClaimCodeError: null);
@@ -275,12 +274,26 @@ public sealed partial class ResolveInstall
             }
         }
 
+        await KeepReferrerAsync(install, decision.AllowClickIdLinking ? consentedReferrer : null, cancellationToken);
+
         AttributionResult result = Enrich(outcome.Result, decision);
 
         return new ResolveOutcome(
             await PersistAsync(result, outcome, stored, install, caller, now, cancellationToken),
             ClaimCodeError: null);
     }
+
+    /// <summary>
+    /// Stores the install referrer once the final consent decision allows the linkage it describes.
+    /// </summary>
+    /// <param name="install">The installation row.</param>
+    /// <param name="referrer">The consented referrer, or <see langword="null"/> when the decision
+    /// forbids keeping it.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    private Task KeepReferrerAsync(Install install, string? referrer, CancellationToken cancellationToken) =>
+        referrer is null
+            ? Task.CompletedTask
+            : _store.BackfillInstallAsync(install.Id, platform: null, appVersion: null, referrer, cancellationToken);
 
     /// <summary>Runs the configured strategies in order and returns the first match.</summary>
     private async Task<StrategyOutcome> RunStrategiesAsync(
@@ -743,11 +756,7 @@ public sealed partial class ResolveInstall
                 _ = await _claimCodes.TryConsumeAsync(upgradedCode, cancellationToken);
             }
 
-            if (!upgradeCommit.OutboxPersisted)
-            {
-                await AnnounceAsync(upgrade.Record, install, caller, cancellationToken);
-            }
-
+            // attribution.created was written to the outbox inside the upgrade transaction.
             _metrics.Decision(upgrade.Record.MatchType, upgrade.Record.Confidence);
 
             return await RespondAsync(upgrade.Record, cancellationToken);
@@ -771,12 +780,8 @@ public sealed partial class ResolveInstall
                     _ = await _claimCodes.TryConsumeAsync(redeemedCode, cancellationToken);
                 }
 
+                // A match wrote attribution.created to the outbox inside the create transaction.
                 _metrics.Decision(write.Record.MatchType, write.Record.Confidence);
-
-                if (result.Matched && !createCommit.OutboxPersisted)
-                {
-                    await AnnounceAsync(write.Record, install, caller, cancellationToken);
-                }
 
                 return await RespondAsync(write.Record, cancellationToken);
 
@@ -888,20 +893,6 @@ public sealed partial class ResolveInstall
         };
 
         return JsonSerializer.Serialize(payload, AttributionJsonContext.Default.WebhookPayload);
-    }
-
-    /// <summary>Puts <c>attribution.created</c> on the webhook outbox.</summary>
-    private async Task AnnounceAsync(
-        AttributionRecord record,
-        Install install,
-        SdkCaller caller,
-        CancellationToken cancellationToken)
-    {
-        await _outbox.EnqueueAsync(
-            caller.TenantId,
-            WebhookEvents.AttributionCreated,
-            BuildAttributionPayloadJson(record, install, caller),
-            cancellationToken);
     }
 
     /// <summary>Turns a stored decision into the response body.</summary>

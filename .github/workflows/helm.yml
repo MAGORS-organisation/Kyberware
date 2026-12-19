@@ -178,6 +178,15 @@ jobs:
               echo "::error::$f renders a PostgreSQL connection string that does not start with Host="; exit 1
             fi
           done
+          # The Bitnami subcharts default to the floating tag `latest`. values.yaml pins both images
+          # by digest, so a new major version never reaches a bundled install unnoticed.
+          for image in postgresql valkey; do
+            grep -qE "image: \"?registry-1\.docker\.io/bitnami/${image}@sha256:[a-f0-9]{64}\"?$" rendered/bundled.yaml \
+              || { echo "::error::bundled profile renders bitnami/${image} without a digest pin"; exit 1; }
+            if grep -qE "bitnami/${image}:" rendered/bundled.yaml; then
+              echo "::error::bundled profile renders bitnami/${image} by tag"; exit 1
+            fi
+          done
 
       - name: Render the ServiceMonitor profile
         # The Ingress forwards /metrics, so it must never be anonymous: without a scrape token the

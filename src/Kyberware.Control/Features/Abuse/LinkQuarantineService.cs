@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using Kyberware.Control.Features.Shared;
 using Kyberware.Control.Features.Webhooks;
+using Kyberware.Domain.Entities;
 using Kyberware.Domain.Ports;
 using Kyberware.Domain.Serialization;
 using Kyberware.Persistence.Repositories;
@@ -40,7 +41,6 @@ public sealed class LinkQuarantineService
 
     private readonly AbuseRepository _reports;
     private readonly AuditLogWriter _audit;
-    private readonly IWebhookOutbox _outbox;
     private readonly ITenantContext _tenantContext;
     private readonly AbuseMetrics _metrics;
     private readonly TimeProvider _timeProvider;
@@ -50,7 +50,6 @@ public sealed class LinkQuarantineService
     /// <summary>Creates the service.</summary>
     /// <param name="reports">Report and quarantine storage.</param>
     /// <param name="audit">Audit trail.</param>
-    /// <param name="outbox">Transactional webhook outbox.</param>
     /// <param name="tenantContext">Tenant scope.</param>
     /// <param name="metrics">Instruments.</param>
     /// <param name="timeProvider">Clock.</param>
@@ -59,7 +58,6 @@ public sealed class LinkQuarantineService
     public LinkQuarantineService(
         AbuseRepository reports,
         AuditLogWriter audit,
-        IWebhookOutbox outbox,
         ITenantContext tenantContext,
         AbuseMetrics metrics,
         TimeProvider timeProvider,
@@ -68,7 +66,6 @@ public sealed class LinkQuarantineService
     {
         ArgumentNullException.ThrowIfNull(reports);
         ArgumentNullException.ThrowIfNull(audit);
-        ArgumentNullException.ThrowIfNull(outbox);
         ArgumentNullException.ThrowIfNull(tenantContext);
         ArgumentNullException.ThrowIfNull(metrics);
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -76,7 +73,6 @@ public sealed class LinkQuarantineService
 
         _reports = reports;
         _audit = audit;
-        _outbox = outbox;
         _tenantContext = tenantContext;
         _metrics = metrics;
         _timeProvider = timeProvider;
@@ -103,20 +99,17 @@ public sealed class LinkQuarantineService
         ArgumentNullException.ThrowIfNull(link);
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
 
-        bool changed = await _reports.QuarantineLinkAsync(link.LinkId, cancellationToken);
+        bool changed = await _reports.QuarantineLinkAsync(
+            link.LinkId,
+            Announcement(WebhookEventTypes.LinkQuarantined, reason),
+            cancellationToken);
 
         if (!changed)
         {
             return false;
         }
 
-        await RecordAsync(
-            link,
-            QuarantineAction,
-            WebhookEventTypes.LinkQuarantined,
-            reason,
-            actor,
-            cancellationToken);
+        await AuditAsync(link, QuarantineAction, reason, actor, cancellationToken);
 
         if (_cacheInvalidator is not null)
         {
@@ -154,20 +147,17 @@ public sealed class LinkQuarantineService
         ArgumentNullException.ThrowIfNull(link);
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
 
-        bool changed = await _reports.ReleaseLinkAsync(link.LinkId, cancellationToken);
+        bool changed = await _reports.ReleaseLinkAsync(
+            link.LinkId,
+            Announcement(WebhookEventTypes.LinkReleased, reason),
+            cancellationToken);
 
         if (!changed)
         {
             return false;
         }
 
-        await RecordAsync(
-            link,
-            ReleaseAction,
-            WebhookEventTypes.LinkReleased,
-            reason,
-            actor,
-            cancellationToken);
+        await AuditAsync(link, ReleaseAction, reason, actor, cancellationToken);
 
         if (_cacheInvalidator is not null)
         {
@@ -193,30 +183,49 @@ public sealed class LinkQuarantineService
     }
 
     /// <summary>
-    /// Writes the audit entry and the outbound event, both inside the owning tenant's scope.
+    /// Renders the event that tells the tenant about the decision. The repository writes it in the
+    /// transaction of the state change.
     /// </summary>
-    /// <param name="link">The link that was acted on.</param>
-    /// <param name="action">Audit action name.</param>
     /// <param name="eventType">Webhook event type.</param>
     /// <param name="reason">The stated reason.</param>
-    /// <param name="actor">Who decided.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A task that completes when both are written.</returns>
+    /// <returns>The renderer, applied to the link as it will be stored.</returns>
     /// <remarks>
     /// The tenant is told. A link disappearing from service without a word is how a customer finds
     /// out from their own users, which is the worst possible way — and under the notice and action
     /// mechanism the affected party is entitled to know that a decision was taken and on what
     /// ground.
     /// </remarks>
-    private async Task RecordAsync(
+    private Func<Link, OutboxEvent> Announcement(string eventType, string reason)
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+
+        return stored =>
+        {
+            Dictionary<string, string> data = new(StringComparer.Ordinal)
+            {
+                ["link_id"] = stored.Id.ToString(CultureInfo.InvariantCulture),
+                ["reason"] = reason,
+                ["decided_at"] = now.ToString("O", CultureInfo.InvariantCulture),
+            };
+
+            return new OutboxEvent(eventType, WebhookEventTypes.Render(eventType, Guid.CreateVersion7(now), now, data));
+        };
+    }
+
+    /// <summary>Writes the audit entry inside the owning tenant's scope.</summary>
+    /// <param name="link">The link that was acted on.</param>
+    /// <param name="action">Audit action name.</param>
+    /// <param name="reason">The stated reason.</param>
+    /// <param name="actor">Who decided.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task that completes when the entry is written.</returns>
+    private async Task AuditAsync(
         LocatedLink link,
         string action,
-        string eventType,
         string reason,
         RequestActor actor,
         CancellationToken cancellationToken)
     {
-        DateTimeOffset now = _timeProvider.GetUtcNow();
         string linkId = link.LinkId.ToString(CultureInfo.InvariantCulture);
 
         using (_tenantContext.BeginScope(link.TenantId))
@@ -236,18 +245,5 @@ public sealed class LinkQuarantineService
                 JsonSerializer.Serialize(metadata, KyberwareDomainJsonContext.Default.DictionaryStringString),
                 cancellationToken);
         }
-
-        Dictionary<string, string> data = new(StringComparer.Ordinal)
-        {
-            ["link_id"] = linkId,
-            ["reason"] = reason,
-            ["decided_at"] = now.ToString("O", CultureInfo.InvariantCulture),
-        };
-
-        await _outbox.EnqueueAsync(
-            link.TenantId,
-            eventType,
-            WebhookEventTypes.Render(eventType, Guid.CreateVersion7(now), now, data),
-            cancellationToken);
     }
 }
