@@ -43,6 +43,12 @@ internal sealed class FakeAttributionStore : IAttributionStore
     /// <summary>Login key hashes that were recorded against an installation.</summary>
     internal List<(Guid InstallRowId, byte[] Hash)> LoginKeys { get; } = [];
 
+    /// <summary>
+    /// Outbox events written in the same unit of work as the attribution, as the real store writes
+    /// <c>webhook_deliveries</c> inside the attribution transaction.
+    /// </summary>
+    internal List<(Guid TenantId, string EventType, string PayloadJson)> OutboxEvents { get; } = [];
+
     internal void AddLink(AttributedLink link, string? host = null, string? slug = null)
     {
         ArgumentNullException.ThrowIfNull(link);
@@ -51,6 +57,21 @@ internal sealed class FakeAttributionStore : IAttributionStore
         {
             _linksByHostAndSlug[$"{host}/{slug}"] = link;
         }
+    }
+
+    private readonly List<(Guid TenantId, ConsentMode Mode)> _domainConsentOverrides = [];
+
+    /// <summary>Registers a custom domain of <paramref name="tenantId"/> with a consent mode override.</summary>
+    internal void AddDomainConsentOverride(Guid tenantId, ConsentMode mode) =>
+        _domainConsentOverrides.Add((tenantId, mode));
+
+    public Task<ConsentMode?> GetStrictestDomainConsentModeAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        ConsentMode[] modes = [.. _domainConsentOverrides
+            .Where(entry => entry.TenantId == tenantId)
+            .Select(entry => entry.Mode)];
+
+        return Task.FromResult<ConsentMode?>(modes.Length == 0 ? null : modes.Min());
     }
 
     internal void AddClaimCode(ClaimCodeRecord record)
@@ -88,6 +109,41 @@ internal sealed class FakeAttributionStore : IAttributionStore
     public Task RecordLoginKeyAsync(Guid installRowId, byte[] loginKeyHash, CancellationToken cancellationToken)
     {
         LoginKeys.Add((installRowId, loginKeyHash));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Fills only missing values, as <c>EfAttributionStore.BackfillInstallAsync</c> does.</summary>
+    public Task BackfillInstallAsync(
+        Guid installRowId,
+        string? platform,
+        string? appVersion,
+        string? rawReferrer,
+        CancellationToken cancellationToken)
+    {
+        Install? install = _installs.Values.FirstOrDefault(candidate => candidate.Id == installRowId);
+
+        if (install is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        if ((string.IsNullOrWhiteSpace(install.Platform) || string.Equals(install.Platform, "unknown", StringComparison.Ordinal))
+            && !string.IsNullOrWhiteSpace(platform)
+            && !string.Equals(platform, "unknown", StringComparison.Ordinal))
+        {
+            install.Platform = platform;
+        }
+
+        if (string.IsNullOrWhiteSpace(install.AppVersion) && !string.IsNullOrWhiteSpace(appVersion))
+        {
+            install.AppVersion = appVersion;
+        }
+
+        if (string.IsNullOrWhiteSpace(install.RawReferrer) && !string.IsNullOrWhiteSpace(rawReferrer))
+        {
+            install.RawReferrer = rawReferrer;
+        }
+
         return Task.CompletedTask;
     }
 
@@ -154,6 +210,45 @@ internal sealed class FakeAttributionStore : IAttributionStore
         stored.Evidence = replacement.Evidence;
 
         return Task.FromResult(new AttributionWriteResult(AttributionOutcome.Created, stored));
+    }
+
+    /// <summary>
+    /// Writes the attribution and, when it is created, its outbox event in one step, as
+    /// <c>EfAttributionStore</c> does inside one transaction. The claim code is left to the caller.
+    /// </summary>
+    public async Task<AttributionCommitResult> TryCreateAttributionAtomicAsync(
+        AttributionRecord record,
+        ClaimCodeRecord? claimCode,
+        string eventType,
+        DateTimeOffset now,
+        Func<AttributionRecord, string>? buildOutboxPayloadJson,
+        CancellationToken cancellationToken) =>
+        WithOutbox(await TryCreateAttributionAsync(record, cancellationToken), eventType, buildOutboxPayloadJson);
+
+    /// <summary>The upgrade counterpart of <see cref="TryCreateAttributionAtomicAsync"/>.</summary>
+    public async Task<AttributionCommitResult> TryUpgradeNoneAttributionAtomicAsync(
+        AttributionRecord replacement,
+        ClaimCodeRecord? claimCode,
+        string eventType,
+        DateTimeOffset now,
+        Func<AttributionRecord, string>? buildOutboxPayloadJson,
+        CancellationToken cancellationToken) =>
+        WithOutbox(await TryUpgradeNoneAttributionAsync(replacement, cancellationToken), eventType, buildOutboxPayloadJson);
+
+    private AttributionCommitResult WithOutbox(
+        AttributionWriteResult write,
+        string eventType,
+        Func<AttributionRecord, string>? buildOutboxPayloadJson)
+    {
+        bool persisted = false;
+
+        if (write.Outcome == AttributionOutcome.Created && write.Record is { } created && buildOutboxPayloadJson is not null)
+        {
+            OutboxEvents.Add((created.TenantId, eventType, buildOutboxPayloadJson(created)));
+            persisted = true;
+        }
+
+        return new AttributionCommitResult(write, persisted, ClaimCodeConsumed: false);
     }
 
     public Task<ClaimCodeRecord?> FindClaimCodeAsync(byte[] codeHash, CancellationToken cancellationToken) =>
