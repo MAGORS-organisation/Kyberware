@@ -24,29 +24,13 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
 
 ### Changed
 
-- The coded default of `Kyberware:Webhooks:MaxAttempts` is now `8`, the value the shipped
-  `appsettings.json` of `kyberware-control` already sets. Deployments that use the shipped
-  configuration see no change.
-
 ### Fixed
-
-- The `link.quarantined`, `link.released`, and `domain.verification_failed` webhooks are now
-  written in the same database transaction as the state change. Before, the change was committed
-  first, so a failure before the webhook was written left the tenant without notice.
 
 ### Removed
 
 ### Security
 
-- `/v1/resolve` no longer stores the install referrer when the consent mode override of the
-  clicked link's custom domain forbids click-to-install matching. Before, the referrer stayed on
-  the installation record after the match was refused. A call for an installation that already
-  has an attribution no longer stores the referrer of that call.
-- `/v1/login-hints` no longer stores a login hint for a click that is not yet recorded when the
-  request has no `url` and a custom domain of the tenant has a stricter consent mode override.
-  The response is `accepted: false`. Tenants without such a domain see no change.
-
-## [1.0.0-a1] - 2026-12-18
+## [1.0.0-a1] - 2026-12-19
 
 ### Added
 
@@ -62,7 +46,10 @@ Kyberware uses `MAJOR.MINOR.PATCH` with phpBB-style pre-releases:
   (`/api/v1/*`, OpenAPI document + Scalar reference), Argon2id-hashed API keys (`kyberware_*`) with
   roles and scopes, restricted SDK keys (`kybsdk_*`) for `/v1/*` ingestion only, signed `kybt`
   click/claim tokens, idempotent writes (`Idempotency-Key`), signed webhooks with SSRF-guarded
-  HTTPS dispatch and background retries, abuse reports, tenant data export, per-install privacy
+  HTTPS dispatch and background retries (8 attempts over about 10.6 minutes), a transactional
+  outbox that writes every event in the same database transaction as its state change, tenant
+  consent modes with per-domain overrides that are checked before any click identifier (install
+  referrer, login hint) is stored, abuse reports, tenant data export, per-install privacy
   erasure (including scrubbing `install_id` from `webhook_deliveries`), analytics rollups/retention
   with CSV and Parquet export, optional read-only ClickHouse analytics query provider (`FINAL` on
   `ReplacingMergeTree`), and PostgreSQL advisory-locked background workers.
