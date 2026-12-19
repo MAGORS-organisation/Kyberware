@@ -10,7 +10,8 @@ Security invariants:
   - Match PR comment signatures by exact standalone declaration line AND comment.user.id == author.id.
   - Fail closed on unlinked git commit emails (author == null), except for trusted project git emails
     (e.g. dev@kyberware.net) when the pull request itself was opened by a verified maintainer.
-  - Fail closed on unrecognized Co-authored-by trailers unless matched to a verified signer.
+  - Fail closed on unrecognized Co-authored-by trailers unless matched to a verified signer or to an
+    exempt bot (both id and login of its id+login[bot]@users.noreply.github.com address).
 """
 
 from __future__ import annotations
@@ -41,6 +42,12 @@ NOREPLY_ID_LOGIN_RE = re.compile(
 )
 NOREPLY_LOGIN_RE = re.compile(
     r"^(?P<login>[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})@users\.noreply\.github\.com$",
+    re.IGNORECASE,
+)
+# GitHub App bots, e.g. 49699333+dependabot[bot]@users.noreply.github.com. The resolved user still
+# passes only if the roster lists exactly this id and login as an exempt bot.
+NOREPLY_ID_BOT_RE = re.compile(
+    r"^(?P<id>\d+)\+(?P<login>[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\[bot\])@users\.noreply\.github\.com$",
     re.IGNORECASE,
 )
 
@@ -330,9 +337,16 @@ def evaluate_pull_request(
                 continue
 
             resolved_user: dict[str, Any] | None = None
+            m_bot = NOREPLY_ID_BOT_RE.match(co_email)
             m_id = NOREPLY_ID_LOGIN_RE.match(co_email)
             m_login = NOREPLY_LOGIN_RE.match(co_email)
-            if m_id:
+            if m_bot:
+                resolved_user = {
+                    "id": int(m_bot.group("id")),
+                    "login": m_bot.group("login"),
+                    "type": "Bot",
+                }
+            elif m_id:
                 resolved_user = {
                     "id": int(m_id.group("id")),
                     "login": m_id.group("login"),

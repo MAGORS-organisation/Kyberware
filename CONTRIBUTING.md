@@ -130,3 +130,5 @@ pull request can be merged. The `CLA` status check is required on `develop` and 
 
 - Every commit in the pull request (including `Co-authored-by:` trailers) must come from a GitHub
   account that has signed the CLA, with the commit email linked to that GitHub account.
+- Automation bots in the `exempt_bots` list of `.github/cla-signers.json` (for example Dependabot)
+  do not sign the CLA. This rule also applies to `Co-authored-by:` trailers.
