@@ -257,6 +257,57 @@ public sealed class LoginHintTests : IDisposable
     }
 
     [Fact]
+    public async Task PostLoginHints_DeclinesStorage_WhenClickIsNotStoredYetAndATenantDomainIsStricter()
+    {
+        // The click row is not in click_events yet and no url names the link, so its domain is
+        // unknown. One domain of the tenant forbids the linkage, so the hint must not be stored.
+        _store.AddDomainConsentOverride(TenantA, ConsentMode.AggregateOnly);
+        string clickId = _clickIds.New(Now.AddMinutes(-1));
+        using var limiters = new AttributionRateLimiters(Options.Create(new AttributionRateLimitOptions()));
+
+        (int statusCode, LoginHintResponseDto? response) = await InvokeRecordLoginHintAsync(
+            new LoginHintRequestDto
+            {
+                LoginKey = "eu-user",
+                ClickId = clickId,
+                Consent = new ConsentDto { Analytics = true, Attribution = true, Ts = Now },
+            },
+            CallerA,
+            limiters);
+
+        Assert.Equal(StatusCodes.Status202Accepted, statusCode);
+        Assert.NotNull(response);
+        Assert.False(response.Accepted);
+        Assert.Empty(_hints.Recorded);
+    }
+
+    [Fact]
+    public async Task PostLoginHints_StoresHint_WhenClickIsNotStoredYetAndNoTenantDomainIsStricter()
+    {
+        // Another tenant's stricter domain must not change the answer for this tenant.
+        _store.AddDomainConsentOverride(TenantB, ConsentMode.Off);
+        string clickId = _clickIds.New(Now.AddMinutes(-1));
+        using var limiters = new AttributionRateLimiters(Options.Create(new AttributionRateLimitOptions()));
+
+        (int statusCode, LoginHintResponseDto? response) = await InvokeRecordLoginHintAsync(
+            new LoginHintRequestDto
+            {
+                LoginKey = "alice@example.com",
+                ClickId = clickId,
+                Consent = new ConsentDto { Analytics = true, Attribution = true, Ts = Now },
+            },
+            CallerA,
+            limiters);
+
+        Assert.Equal(StatusCodes.Status202Accepted, statusCode);
+        Assert.NotNull(response);
+        Assert.True(response.Accepted);
+        ClickLoginHint hint = Assert.Single(_hints.Recorded);
+        Assert.Equal(clickId, hint.ClickId);
+        Assert.Null(hint.LinkId);
+    }
+
+    [Fact]
     public async Task PostLoginHints_RejectsCrossTenantClick()
     {
         string foreignClickId = _clickIds.New(Now.AddMinutes(-2));

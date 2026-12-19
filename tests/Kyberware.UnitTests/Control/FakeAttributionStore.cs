@@ -59,6 +59,21 @@ internal sealed class FakeAttributionStore : IAttributionStore
         }
     }
 
+    private readonly List<(Guid TenantId, ConsentMode Mode)> _domainConsentOverrides = [];
+
+    /// <summary>Registers a custom domain of <paramref name="tenantId"/> with a consent mode override.</summary>
+    internal void AddDomainConsentOverride(Guid tenantId, ConsentMode mode) =>
+        _domainConsentOverrides.Add((tenantId, mode));
+
+    public Task<ConsentMode?> GetStrictestDomainConsentModeAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        ConsentMode[] modes = [.. _domainConsentOverrides
+            .Where(entry => entry.TenantId == tenantId)
+            .Select(entry => entry.Mode)];
+
+        return Task.FromResult<ConsentMode?>(modes.Length == 0 ? null : modes.Min());
+    }
+
     internal void AddClaimCode(ClaimCodeRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);
@@ -94,6 +109,41 @@ internal sealed class FakeAttributionStore : IAttributionStore
     public Task RecordLoginKeyAsync(Guid installRowId, byte[] loginKeyHash, CancellationToken cancellationToken)
     {
         LoginKeys.Add((installRowId, loginKeyHash));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Fills only missing values, as <c>EfAttributionStore.BackfillInstallAsync</c> does.</summary>
+    public Task BackfillInstallAsync(
+        Guid installRowId,
+        string? platform,
+        string? appVersion,
+        string? rawReferrer,
+        CancellationToken cancellationToken)
+    {
+        Install? install = _installs.Values.FirstOrDefault(candidate => candidate.Id == installRowId);
+
+        if (install is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        if ((string.IsNullOrWhiteSpace(install.Platform) || string.Equals(install.Platform, "unknown", StringComparison.Ordinal))
+            && !string.IsNullOrWhiteSpace(platform)
+            && !string.Equals(platform, "unknown", StringComparison.Ordinal))
+        {
+            install.Platform = platform;
+        }
+
+        if (string.IsNullOrWhiteSpace(install.AppVersion) && !string.IsNullOrWhiteSpace(appVersion))
+        {
+            install.AppVersion = appVersion;
+        }
+
+        if (string.IsNullOrWhiteSpace(install.RawReferrer) && !string.IsNullOrWhiteSpace(rawReferrer))
+        {
+            install.RawReferrer = rawReferrer;
+        }
+
         return Task.CompletedTask;
     }
 
