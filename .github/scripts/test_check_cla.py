@@ -95,6 +95,53 @@ class CheckClaTests(unittest.TestCase):
         )
         self.assertFalse(bad.passed)
 
+    def test_exempt_bot_co_author_trailer_passes(self) -> None:
+        # A squash merge of a Dependabot pull request that a maintainer updated adds these trailers.
+        maintainer = {"id": 45663590, "login": "PRAESTAR", "type": "User"}
+        bot = {"id": 49699333, "login": "dependabot[bot]", "type": "Bot"}
+        web_flow = {"id": 19864447, "login": "web-flow", "type": "User"}
+        commits = [
+            {
+                "sha": "96d6e6b5f275",
+                "commit": {
+                    "author": {"email": "49699333+dependabot[bot]@users.noreply.github.com"},
+                    "message": (
+                        "build(deps): bump the web-sdk-minor-patch group (#1)\n\n"
+                        "Signed-off-by: dependabot[bot] <support@github.com>\n"
+                        "Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\n"
+                        "Co-authored-by: Matej Langsfeld <45663590+PRAESTAR@users.noreply.github.com>"
+                    ),
+                },
+                "author": bot,
+                "committer": web_flow,
+            }
+        ]
+        result = check_cla.evaluate_pull_request(self.roster, {"user": maintainer}, commits, [])
+        self.assertTrue(result.passed)
+        self.assertEqual(result.unlinked_commits, [])
+
+    def test_co_author_trailer_naming_a_bot_outside_the_roster_fails(self) -> None:
+        maintainer = {"id": 45663590, "login": "PRAESTAR", "type": "User"}
+        for email in (
+            "12345+evil[bot]@users.noreply.github.com",
+            "12345+dependabot[bot]@users.noreply.github.com",
+            "49699333+renovate[bot]@users.noreply.github.com",
+        ):
+            with self.subTest(email=email):
+                commits = [
+                    {
+                        "sha": "badc0ffee000",
+                        "commit": {
+                            "author": {"email": "dev@kyberware.net"},
+                            "message": f"chore: work\n\nCo-authored-by: Bot <{email}>",
+                        },
+                        "author": maintainer,
+                        "committer": maintainer,
+                    }
+                ]
+                result = check_cla.evaluate_pull_request(self.roster, {"user": maintainer}, commits, [])
+                self.assertFalse(result.passed)
+
     def test_external_contributor_requires_exact_comment_from_same_user_id(self) -> None:
         alice = {"id": 700001, "login": "alice", "type": "User"}
         bob = {"id": 700002, "login": "bob", "type": "User"}
